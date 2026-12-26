@@ -31,7 +31,7 @@
     --block-width: calc(0.7*var(--block-width));
     --block-height: var(--block-width);
     min-height: 200px;
-    max-height: calc(100vh - var(--block-height)*6);
+    max-height: calc(100dvh - var(--block-height)*6);
     overflow: scroll;
     max-width: calc(100vw - var(--block-width));    
   }
@@ -57,7 +57,7 @@
       position: absolute;
       right: 16px;
       top: 48px;
-      height: calc(100vh - 48px);
+      height: calc(100dvh - 48px);
     }
   }
 

@@ -23,6 +23,7 @@
     prng,
   } from "./stores";
   import HintTree2D from "./HintTree2D.svelte";
+  import GameHistory from "./GameHistory.svelte";
 
   function saveGame() {
     $gameOver = true;
@@ -55,6 +56,7 @@
   }
 </script>
 
+<GameHistory />
 <div class="wrap">
   <TitleBar score={$score} />
   <div class="center" on:click|stopPropagation>
@@ -106,7 +108,7 @@
   }
   .wrap {
     width: 100vw;
-    height: 100vh;
+    height: 100dvh;
     position: fixed;
     overflow: hidden;
     top: 0;

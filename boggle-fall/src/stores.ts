@@ -161,7 +161,7 @@ function getRandomLetter() {
 
 export let selected: Writable<Letter[]> = writable([]);
 
-type GameHistory = {
+export type GameHistory = {
   words: string[];
   score: number;
   date: Date;

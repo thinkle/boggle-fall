@@ -2,7 +2,7 @@ function generateSeedFromDate(d: Date) {
   return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
 }
 
-function getDateFromSeed(seed: number) {
+export function getDateFromSeed(seed: number) {
   const year = Math.floor(seed / 10000);
   const month = Math.floor((seed % 10000) / 100);
   const day = seed % 100;

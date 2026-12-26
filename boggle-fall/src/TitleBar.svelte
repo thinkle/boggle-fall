@@ -157,7 +157,7 @@
     left: 0;
     width: 100%;
     box-sizing: border-box;
-    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
     overflow-y: auto;
     position: absolute;
     z-index: 99;
