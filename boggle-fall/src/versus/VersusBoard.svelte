@@ -4,12 +4,11 @@
   import LetterBlock from "../lib/LetterBlock.svelte";
   import { praise } from "../scoring";
   import WordScore from "../WordScore.svelte";
-  import rawWords from "../wordsEn.txt?raw";
-  import { rejection, send } from "./connection";
+  import { claim, rejection, setTracing } from "./connection";
+  import { dictionary } from "./dictionary";
   import {
     SIZE,
     findPath,
-    parseWords,
     resolvePath,
     toWord,
     touching,
@@ -20,7 +19,6 @@
   export let seat: number;
   export let watching = false;
 
-  const dictionary = new Set(parseWords(rawWords));
   const NOTICE_MS = 1800;
   const SWEEP_MS = 400;
   const SWEEP_HOLD_MS = 250;
@@ -40,7 +38,7 @@
   $: onState(state); // first, so everything below sees the new board
   $: minLength = state.players[seat]?.minLength ?? 3;
   $: word = toWord(resolvePath(board, path) ?? []);
-  $: ready = word.length >= minLength && dictionary.has(word);
+  $: ready = word.length >= minLength && dictionary.words.has(word);
 
   function say(text: string, who: number | null = null, share = 0) {
     notice = text;
@@ -52,12 +50,12 @@
   onDestroy(() => {
     clearTimeout(noticeTimer);
     clearTimeout(sweepTimer);
-    if (path.length) send({ type: "tracing", active: false });
+    if (path.length) setTracing(false);
   });
 
   function setPath(next: number[]) {
     if (!path.length != !next.length) {
-      send({ type: "tracing", active: next.length > 0 });
+      setTracing(next.length > 0);
     }
     path = next;
   }
@@ -114,10 +112,10 @@
     let attempt = toWord(resolvePath(board, path) ?? []);
     if (attempt.length < minLength) {
       say(`You need ${minLength}+ letters`);
-    } else if (!dictionary.has(attempt)) {
+    } else if (!dictionary.words.has(attempt)) {
       say(`${attempt.toUpperCase()} isn't a word`);
     } else {
-      send({ type: "claim", ids: path });
+      claim(path);
     }
     clear();
   }

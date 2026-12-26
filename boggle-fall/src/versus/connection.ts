@@ -1,11 +1,42 @@
+/* Everything that knows about Firebase lives here. A game is one JSON string
+   at rooms/<code>/game, next to who's connected and who's mid-word. */
+import { initializeApp } from "firebase/app";
+import {
+  connectDatabaseEmulator,
+  get,
+  getDatabase,
+  onDisconnect,
+  onValue,
+  ref,
+  remove,
+  runTransaction,
+  set,
+  type DatabaseReference,
+} from "firebase/database";
 import { writable } from "svelte/store";
-import type { ClientMessage, GameState, ServerMessage } from "./rules";
+import { ALL_CODES, parseCode } from "./codes";
+import { dictionary, score } from "./dictionary";
+import { isRude } from "./names";
+import { createReferee, newRoom, view, type Context, type Room } from "./room";
+import type { GameState } from "./rules";
 
-/* Everything that knows how we reach the game host lives here, so moving to
-   Firebase later means replacing this file rather than the screen. */
+const app = initializeApp({
+  // Not secrets: these only say which project to talk to
+  projectId: "word-fall-game",
+  appId: "1:638824630762:web:62fcda95187333d128ca93",
+  apiKey: "AIzaSyD4iR_z1ag2ba-2P0EQOWoxskSBHxHpIGI",
+  authDomain: "word-fall-game.firebaseapp.com",
+  databaseURL: "https://word-fall-game-default-rtdb.firebaseio.com",
+});
+const db = getDatabase(app);
+if (import.meta.env.VITE_EMULATOR) {
+  connectDatabaseEmulator(db, location.hostname, 9000);
+}
 
-const RETRY_MS = 1000;
+// Nobody connected and nothing happening for this long: the code can be reused
+const ABANDONED_MS = 30 * 60 * 1000;
 
+export const code = writable<string | null>(null);
 export const game = writable<GameState | null>(null);
 export const you = writable<number | null>(null);
 export const online = writable(false);
@@ -14,52 +45,191 @@ export const tracing = writable<Record<number, boolean>>({});
 export const rejection = writable<{ reason: string } | null>(null);
 
 // Survives a reload, but lets two tabs be two players
-let token = sessionStorage.getItem("versus-token");
-if (!token) {
-  token = Math.random().toString(36).slice(2) + Date.now().toString(36);
-  sessionStorage.setItem("versus-token", token);
-}
+const token =
+  sessionStorage.getItem("versus-token") ||
+  Math.random().toString(36).slice(2) + Date.now().toString(36);
+sessionStorage.setItem("versus-token", token);
 
-let socket: WebSocket;
-let joined: ClientMessage | null = JSON.parse(
-  sessionStorage.getItem("versus-join") || "null"
-);
+const referee = createReferee(dictionary, score);
+const reject = (reason: string) => rejection.set({ reason });
 
-export function send(message: ClientMessage) {
-  if (socket?.readyState == WebSocket.OPEN) {
-    socket.send(JSON.stringify(message));
+let clockOffset = 0;
+onValue(ref(db, ".info/serverTimeOffset"), (s) => (clockOffset = s.val() || 0));
+const now = () => Date.now() + clockOffset;
+
+let connected = false;
+let current: string | null = null; // the open game's code
+let joined: { name: string; minLength: number } | null = null;
+let room: Room | null = null;
+let here = new Set<string>();
+let tracingTokens: Record<string, boolean> = {};
+let stopListening: (() => void)[] = [];
+let countdownTimer: ReturnType<typeof setTimeout>;
+
+const at = (path: string) => ref(db, `rooms/${current}/${path}`);
+const context = (): Context => ({ token, here, now: now() });
+
+function show() {
+  clearTimeout(countdownTimer);
+  if (!room) return;
+  let { state, you: seat, tokens } = view(room, context());
+  // Checked here too, because the database can't check names itself
+  state.players.forEach((p, i) => {
+    if (isRude(p.name)) p.name = `Player ${i + 1}`;
+  });
+  you.set(seat);
+  game.set(state);
+  tracing.set(
+    Object.fromEntries(tokens.map((t, i) => [i, t != token && !!tracingTokens[t]]))
+  );
+  if (state.phase == "countdown") {
+    countdownTimer = setTimeout(show, Math.max(0, room.startAt - now()) + 10);
   }
 }
 
-export function join(name: string, minLength: number) {
-  joined = { type: "join", token: token!, name, minLength };
-  sessionStorage.setItem("versus-join", JSON.stringify(joined));
-  send(joined);
+/* Apply a change to the game, retrying on fresh data if someone beat us to it */
+async function act(change: (room: Room) => string | null) {
+  let refused: string | null = null;
+  await runTransaction(
+    at("game"),
+    (saved: string | null) => {
+      refused = null;
+      if (saved === null) return null; // not loaded yet: Firebase will retry
+      let next: Room = JSON.parse(saved);
+      refused = change(next);
+      return refused ? undefined : JSON.stringify(next);
+    },
+    { applyLocally: false }
+  );
+  if (refused) reject(refused);
 }
 
-export function connect() {
-  let scheme = location.protocol == "https:" ? "wss" : "ws";
-  socket = new WebSocket(`${scheme}://${location.host}/versus-ws`);
-  socket.onopen = () => {
-    online.set(true);
-    if (joined) send(joined);
-  };
-  socket.onclose = () => {
-    online.set(false);
-    tracing.set({});
-    setTimeout(connect, RETRY_MS);
-  };
-  socket.onmessage = (e) => {
-    let message: ServerMessage = JSON.parse(e.data);
-    if (message.type == "state") {
-      you.set(message.you);
-      game.set(message.state);
-      if (message.state.phase != "playing") tracing.set({});
-    } else if (message.type == "tracing") {
-      let { player, active } = message;
-      tracing.update((t) => ({ ...t, [player]: active }));
-    } else {
-      rejection.set({ reason: message.reason });
+function markPresent(where: DatabaseReference) {
+  onDisconnect(where).remove();
+  return set(where, true);
+}
+
+async function takeSeat() {
+  if (!joined || !current) return;
+  let { name, minLength } = joined;
+  onDisconnect(at(`tracing/${token}`)).remove();
+  await markPresent(at(`here/${token}`));
+  here = new Set(here).add(token);
+  await act((r) => referee.join(r, context(), name, minLength));
+}
+
+onValue(ref(db, ".info/connected"), (s) => {
+  connected = s.val() === true;
+  online.set(connected);
+  if (connected) takeSeat();
+});
+
+function forget() {
+  stopListening.forEach((stop) => stop());
+  stopListening = [];
+  clearTimeout(countdownTimer);
+  if (current && joined) {
+    remove(at(`here/${token}`));
+    remove(at(`tracing/${token}`));
+  }
+  current = joined = room = null;
+  here = new Set();
+  tracingTokens = {};
+  code.set(null);
+  game.set(null);
+  you.set(null);
+}
+
+/* Look in on a game. You aren't in it until you join. */
+export function openGame(wanted: string) {
+  if (wanted == current) return;
+  forget();
+  rejection.set(null);
+  current = wanted;
+  code.set(wanted);
+  let remembered = JSON.parse(sessionStorage.getItem("versus-join") || "null");
+  if (remembered?.code == wanted) {
+    joined = remembered;
+    if (connected) takeSeat();
+  }
+  stopListening = [
+    onValue(at("here"), (s) => {
+      here = new Set(Object.keys(s.val() || {}));
+      show();
+    }),
+    onValue(at("tracing"), (s) => {
+      tracingTokens = s.val() || {};
+      show();
+    }),
+    onValue(at("game"), (s) => {
+      if (s.val() === null) {
+        closeGame();
+        reject(`There's no game called ${wanted}`);
+        return;
+      }
+      room = JSON.parse(s.val());
+      show();
+    }),
+  ];
+}
+
+export function closeGame() {
+  forget();
+  sessionStorage.removeItem("versus-join");
+  history.replaceState(null, "", location.pathname);
+}
+
+/* Start a game under a code nobody is using */
+export async function newGame() {
+  let codes = [...ALL_CODES].sort(() => Math.random() - 0.5);
+  for (let candidate of codes) {
+    let where = ref(db, `rooms/${candidate}`);
+    let occupied = (await get(where)).child("here").exists();
+    if (occupied) continue;
+    let result = await runTransaction(
+      ref(db, `rooms/${candidate}/game`),
+      (saved: string | null) => {
+        let quiet = !saved || now() - JSON.parse(saved).updated > ABANDONED_MS;
+        return quiet ? JSON.stringify(newRoom(now())) : undefined;
+      },
+      { applyLocally: false }
+    );
+    if (result.committed) {
+      location.hash = candidate;
+      openGame(candidate);
+      return;
     }
-  };
+  }
+  reject("Every game code is in use. Try again in a while.");
+}
+
+export function join(name: string, minLength: number) {
+  if (isRude(name)) return reject("Please pick a different name");
+  rejection.set(null);
+  joined = { name, minLength };
+  sessionStorage.setItem("versus-join", JSON.stringify({ ...joined, code: current }));
+  takeSeat();
+}
+
+export const start = () => act((r) => referee.start(r, context()));
+export const claim = (ids: number[]) =>
+  act((r) => referee.claim(r, context(), ids));
+export const setStuck = (stuck: boolean) =>
+  act((r) => referee.setStuck(r, context(), stuck));
+
+/* Say that we're onto something, never which letters */
+export function setTracing(active: boolean) {
+  if (!current) return;
+  if (active) set(at(`tracing/${token}`), true);
+  else remove(at(`tracing/${token}`));
+}
+
+function followAddress() {
+  let wanted = parseCode(location.hash);
+  if (wanted) openGame(wanted);
+  else if (current) closeGame();
+}
+export function connect() {
+  followAddress();
+  window.addEventListener("hashchange", followAddress);
 }

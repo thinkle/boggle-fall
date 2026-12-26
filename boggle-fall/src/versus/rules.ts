@@ -1,5 +1,5 @@
 /* Shared-board rules for head-to-head play. Pure: no DOM, network or stores,
-   so the same code runs in the browser and on whatever is hosting the game. */
+   so they can be tested on their own. */
 
 export const SIZE = 5;
 export const MAX_PLAYERS = 4;
@@ -38,18 +38,6 @@ export type GameState = {
   moves: Move[];
   shuffles: number;
 };
-
-export type ServerMessage =
-  | { type: "state"; state: GameState; you: number | null }
-  | { type: "tracing"; player: number; active: boolean }
-  | { type: "reject"; reason: string };
-
-export type ClientMessage =
-  | { type: "join"; token: string; name: string; minLength: number }
-  | { type: "start" }
-  | { type: "tracing"; active: boolean }
-  | { type: "claim"; ids: number[] }
-  | { type: "stuck"; stuck: boolean };
 
 export type Dictionary = { words: Set<string>; prefixes: Set<string> };
 

@@ -1,15 +1,20 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import {
+    closeGame,
+    code,
     connect,
     game,
     join,
+    newGame,
     online,
     rejection,
-    send,
+    setStuck,
+    start,
     tracing,
     you,
   } from "./connection";
+  import { parseCode } from "./codes";
   import { MAX_PLAYERS } from "./rules";
   import VersusBoard from "./VersusBoard.svelte";
   import WordHistory from "./WordHistory.svelte";
@@ -18,6 +23,37 @@
   let minLength = Number(localStorage.getItem("versus-min")) || 3;
 
   onMount(connect);
+
+  let typedCode = "";
+  let badCode = false;
+  let starting = false;
+  function submitCode() {
+    let wanted = parseCode(typedCode);
+    badCode = !wanted;
+    if (wanted) location.hash = wanted;
+  }
+  async function submitNew() {
+    badCode = false;
+    starting = true;
+    await newGame();
+    starting = false;
+  }
+
+  let copied = false;
+  async function share() {
+    let link = { title: "Letterdrop", text: `Join my game: ${$code}`, url: location.href };
+    try {
+      if (navigator.share) {
+        await navigator.share(link);
+      } else {
+        await navigator.clipboard.writeText(link.url);
+        copied = true;
+        setTimeout(() => (copied = false), 2000);
+      }
+    } catch {
+      // They closed the share sheet; the code is on screen anyway
+    }
+  }
 
   function submitJoin() {
     localStorage.setItem("versus-name", name);
@@ -62,10 +98,36 @@
     <p class="banner" role="status">Connecting…</p>
   {/if}
 
-  {#if !$game}
-    <h1>Word Fall</h1>
+  {#if !$code}
+    <h1>Letterdrop</h1>
+    <button disabled={!$online || starting} on:click={submitNew}>Start a new game</button>
+    <form class="code" on:submit|preventDefault={submitCode}>
+      <label for="code">Or join one with its code</label>
+      <div>
+        <input
+          id="code"
+          bind:value={typedCode}
+          placeholder="7B"
+          maxlength="4"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          required
+        />
+        <button disabled={!$online}>Go</button>
+      </div>
+    </form>
+    {#if badCode}
+      <p role="alert">Codes are a number then a letter, like 7B</p>
+    {:else if $rejection}
+      <p role="alert">{$rejection.reason}</p>
+    {/if}
+    <a href="/">Play solo instead</a>
+  {:else if !$game}
+    <h1>Letterdrop</h1>
+    <p>Looking for game {$code}…</p>
   {:else if !me}
-    <h1>Word Fall</h1>
+    <h1>Join game {$code}</h1>
     <form on:submit|preventDefault={submitJoin}>
       <label for="name">Your name</label>
       <input id="name" bind:value={name} maxlength="14" autocomplete="off" required />
@@ -81,7 +143,7 @@
       <button disabled={!$online}>Join</button>
       {#if $rejection}<p role="alert">{$rejection.reason}</p>{/if}
     </form>
-    <a href="/">Play solo instead</a>
+    <button class="link" on:click={closeGame}>Use a different code</button>
   {:else if inPlay}
     <header>
       {#each scoreboard as { player, seat } (seat)}
@@ -111,7 +173,7 @@
         <button
           class="quiet"
           aria-pressed={me.stuck}
-          on:click={() => send({ type: "stuck", stuck: !me?.stuck })}
+          on:click={() => setStuck(!me?.stuck)}
         >
           {me.stuck ? "Keep looking" : "I'm stuck"}
         </button>
@@ -138,7 +200,11 @@
         <p>In the next round: {arriving.map((s) => s.player.name).join(", ")}</p>
       {/if}
     {:else}
-      <h1>Word Fall</h1>
+      <p>Game code</p>
+      <h1 class="big-code">{$code}</h1>
+      <button class="quiet" on:click={share}>
+        {copied ? "Link copied" : "Share link"}
+      </button>
       <div class="columns">
         {#each seated as { player, seat } (seat)}
           <section class="p{seat}">
@@ -151,13 +217,13 @@
         Everyone shares one board. The first to finish a word takes its letters.
       </p>
     {/if}
-    <button disabled={!enough} on:click={() => send({ type: "start" })}>
+    <button disabled={!enough} on:click={() => start()}>
       {$game.phase == "over" ? "Play again" : "Start"}
     </button>
     {#if !enough}
       <p>Waiting for someone else to join. Up to {MAX_PLAYERS} can play.</p>
     {/if}
-    <a href="/">Play solo instead</a>
+    <button class="link" on:click={closeGame}>Leave game {$code}</button>
   {/if}
 </div>
 
@@ -190,6 +256,11 @@
   p { margin: 0; text-align: center; max-width: 32ch; }
   .banner { font-weight: bold; }
   form { display: grid; gap: 12px; width: min(100%, 340px); }
+  .code { justify-items: center; margin: 16px 0; }
+  .code div { display: flex; gap: 8px; }
+  #code { font: inherit; font-size: 1.75rem; width: 3.5em; text-align: center; text-transform: uppercase; padding: 8px; border: 1px solid; border-radius: 8px; }
+  .big-code { font-size: 5rem; line-height: 1; margin: 0; }
+  .link { background: none; border: none; text-decoration: underline; font-size: 1rem; }
   #name { font: inherit; font-size: 1.25rem; padding: 12px; border: 1px solid; border-radius: 8px; }
   fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 8px; }
   legend { margin-bottom: 8px; }

@@ -1,0 +1,27 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$code": {
+        ".read": "$code.matches(/^[2-9][A-HJKMNP-Z]$/)",
+        "game": {
+          ".write": "$code.matches(/^[2-9][A-HJKMNP-Z]$/) && newData.exists()",
+          ".validate": "newData.isString() && newData.val().length < 20000"
+        },
+        "here": {
+          "$token": {
+            ".write": "$code.matches(/^[2-9][A-HJKMNP-Z]$/) && $token.length < 40",
+            ".validate": "newData.val() === true"
+          }
+        },
+        "tracing": {
+          "$token": {
+            ".write": "$code.matches(/^[2-9][A-HJKMNP-Z]$/) && $token.length < 40",
+            ".validate": "newData.val() === true"
+          }
+        }
+      }
+    }
+  }
+}
