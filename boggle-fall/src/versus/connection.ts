@@ -18,7 +18,7 @@ import { ALL_CODES, parseCode } from "./codes";
 import { dictionary, score } from "./dictionary";
 import { isRude } from "./names";
 import { createReferee, newRoom, view, type Context, type Room } from "./room";
-import { DEFAULT_LENGTH, type GameState } from "./rules";
+import { DEFAULT_LENGTH, DEFAULT_SIZE, type GameState } from "./rules";
 
 const app = initializeApp({
   // Not secrets: these only say which project to talk to
@@ -33,6 +33,7 @@ if (import.meta.env.VITE_EMULATOR) {
   connectDatabaseEmulator(db, location.hostname, 9000);
 }
 
+const MAX_ATTEMPTS = 8;
 // Nobody connected and nothing happening for this long: the code can be reused
 const ABANDONED_MS = 30 * 60 * 1000;
 
@@ -87,28 +88,48 @@ function show() {
   }
 }
 
-/* Games saved before word length was shared don't have one */
+/* Games saved by an older version may lack the newer settings */
 function readRoom(saved: string): Room {
   let read: Room = JSON.parse(saved);
   read.minLength ??= DEFAULT_LENGTH;
+  read.size ??= DEFAULT_SIZE;
   return read;
 }
 
-/* Apply a change to the game, retrying on fresh data if someone beat us to it */
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/* Apply a change to the game, retrying on fresh data if someone beat us to it.
+   Gives back the reason if the answer was no. */
 async function act(change: (room: Room) => string | null) {
   let refused: string | null = null;
-  await runTransaction(
-    at("game"),
-    (saved: string | null) => {
-      refused = null;
-      if (saved === null) return null; // not loaded yet: Firebase will retry
-      let next = readRoom(saved);
-      refused = change(next);
-      return refused ? undefined : JSON.stringify(next);
-    },
-    { applyLocally: false }
-  );
+  let target = at("game");
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await runTransaction(
+        target,
+        (saved: string | null) => {
+          refused = null;
+          if (saved === null) return null; // not loaded yet: Firebase will retry
+          let next = readRoom(saved);
+          refused = change(next);
+          return refused ? undefined : JSON.stringify(next);
+        },
+        { applyLocally: false }
+      );
+      break;
+    } catch (err) {
+      // Firebase gives up after losing many races in a row, as when a whole
+      // class joins at once. Spread out and go again.
+      if (attempt == MAX_ATTEMPTS) {
+        console.error(err);
+        refused = "The game is too busy. Try again";
+        break;
+      }
+      await wait(Math.random() * 200 * attempt);
+    }
+  }
   if (refused) reject(refused);
+  return refused;
 }
 
 function markPresent(where: DatabaseReference) {
@@ -116,19 +137,38 @@ function markPresent(where: DatabaseReference) {
   return set(where, true);
 }
 
+let seating = false;
 async function takeSeat() {
-  if (!joined || !current) return;
-  let { name } = joined;
-  onDisconnect(at(`tracing/${token}`)).remove();
-  await markPresent(at(`here/${token}`));
-  here = new Set(here).add(token);
-  await act((r) => referee.join(r, context(), name));
+  if (!joined || !current || seating) return;
+  let asked = joined;
+  seating = true;
+  try {
+    onDisconnect(at(`tracing/${token}`)).remove();
+    await markPresent(at(`here/${token}`));
+    if (joined != asked) return; // they've since left or moved to another game
+    here = new Set(here).add(token);
+    let refused = await act((r) => referee.join(r, context(), asked.name));
+    if (refused && joined == asked) joined = null;
+  } finally {
+    seating = false;
+    keepSeat();
+  }
+}
+
+/* Someone whose news of us was out of date may have given our seat away */
+function keepSeat() {
+  if (!joined || !room || !connected || seating) return;
+  if (!room.seats.some((s) => s.token == token)) takeSeat();
 }
 
 onValue(ref(db, ".info/connected"), (s) => {
   connected = s.val() === true;
   online.set(connected);
-  if (connected) takeSeat();
+  if (connected && joined) {
+    // Dropping out cleared this, even if we were halfway through joining
+    markPresent(at(`here/${token}`));
+    takeSeat();
+  }
 });
 
 function forget() {
@@ -176,6 +216,7 @@ export function openGame(wanted: string) {
       }
       room = readRoom(s.val());
       show();
+      keepSeat();
     }),
   ];
 }
@@ -225,8 +266,8 @@ export const setStuck = (stuck: boolean) =>
   act((r) => referee.vote(r, context(), { stuck }));
 export const setShuffle = (shuffle: boolean) =>
   act((r) => referee.vote(r, context(), { shuffle }));
-export const setMinLength = (length: number) =>
-  act((r) => referee.setMinLength(r, context(), length));
+export const setRules = (rules: { minLength?: number; size?: number }) =>
+  act((r) => referee.setRules(r, context(), rules));
 
 /* Say that we're onto something, never which letters */
 export function setTracing(active: boolean) {

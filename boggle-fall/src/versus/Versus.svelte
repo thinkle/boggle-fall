@@ -9,7 +9,7 @@
     newGame,
     online,
     rejection,
-    setMinLength,
+    setRules,
     setShuffle,
     setStuck,
     start,
@@ -17,7 +17,14 @@
     you,
   } from "./connection";
   import { parseCode } from "./codes";
-  import { MAX_PLAYERS, WORD_LENGTHS, type GameState } from "./rules";
+  import { colorVariables } from "./colors";
+  import {
+    BOARD_SIZES,
+    MAX_PLAYERS,
+    WORD_LENGTHS,
+    shuffleVotesNeeded,
+    type GameState,
+  } from "./rules";
   import VersusBoard from "./VersusBoard.svelte";
   import WordHistory from "./WordHistory.svelte";
 
@@ -80,15 +87,23 @@
   $: me = $you === null ? null : players[$you];
   $: seated = players.map((player, seat) => ({ player, seat }));
   $: inRound = seated.filter((s) => !s.player.waiting);
-  // On your own screen you come first
+  // On your own screen you come first. In a crowd, the leaders come next.
+  $: crowded = inRound.length > 4;
   $: scoreboard = [...inRound].sort(
-    (a, b) => Number(b.seat == $you) - Number(a.seat == $you)
+    (a, b) =>
+      Number(b.seat == $you) - Number(a.seat == $you) ||
+      (crowded ? b.player.score - a.player.score : 0)
   );
   $: ranked = [...inRound].sort((a, b) => b.player.score - a.player.score);
   $: arriving = seated.filter((s) => s.player.waiting);
   $: enough = players.filter((p) => p.connected).length > 1;
   $: inPlay = $game?.phase == "playing" || $game?.phase == "countdown" || ending;
-  $: someoneWantsShuffle = players.some((p) => p.shuffle);
+  $: voters = inRound.filter((s) => s.player.connected);
+  $: someoneWantsShuffle = voters.some((s) => s.player.shuffle);
+  $: shuffleVotes = voters.filter((s) => s.player.shuffle || s.player.stuck).length;
+  $: tally = crowded && someoneWantsShuffle
+    ? ` (${shuffleVotes} of ${shuffleVotesNeeded(voters.length)})`
+    : "";
   $: winners = ranked.filter((s) => s.player.score == ranked[0].player.score);
   $: result =
     winners.length != 1
@@ -109,7 +124,7 @@
   $: runCountdown($game?.phase);
 </script>
 
-<div class="wrap">
+<div class="wrap" style={colorVariables}>
   {#if !$online}
     <p class="banner" role="status">Connecting…</p>
   {/if}
@@ -152,9 +167,9 @@
     </form>
     <button class="link" on:click={closeGame}>Use a different code</button>
   {:else if inPlay}
-    <header>
+    <header class:crowded>
       {#each scoreboard as { player, seat } (seat)}
-        <div class="player p{seat}">
+        <div class="player" style:--player="var(--p{seat})">
           <span class="name">{player.name}</span>
           <strong>{player.score}</strong>
           <span class="status">
@@ -189,7 +204,7 @@
             aria-pressed={me.shuffle}
             on:click={() => setShuffle(!me?.shuffle)}
           >
-            {me.shuffle ? "Don't shuffle" : someoneWantsShuffle ? "Agree to shuffle" : "Shuffle?"}
+            {me.shuffle ? "Don't shuffle" : someoneWantsShuffle ? "Agree to shuffle" : "Shuffle?"}{tally}
           </button>
           <button
             class="quiet"
@@ -208,9 +223,9 @@
   {:else}
     {#if $game.phase == "over"}
       <h1>{result}</h1>
-      <div class="columns">
+      <div class="columns" class:many={players.length > 4}>
         {#each ranked as { player, seat } (seat)}
-          <section class="p{seat}">
+          <section style:--player="var(--p{seat})">
             <h2>{player.name}</h2>
             <strong class="total">{player.score}</strong>
             <WordHistory moves={$game.moves.filter((m) => m.player == seat)} />
@@ -227,9 +242,9 @@
       <button class="quiet" on:click={share}>
         {copied ? "Link copied" : "Share link"}
       </button>
-      <div class="columns">
+      <div class="columns" class:many={players.length > 4}>
         {#each seated as { player, seat } (seat)}
-          <section class="p{seat}">
+          <section style:--player="var(--p{seat})">
             <h2>{player.name}</h2>
           </section>
         {/each}
@@ -246,12 +261,27 @@
             type="radio"
             name="min"
             checked={$game.minLength == n}
-            on:change={() => setMinLength(n)}
+            on:change={() => setRules({ minLength: n })}
           />
           {n} letters
         </label>
       {/each}
     </fieldset>
+    <fieldset>
+      <legend>Board size</legend>
+      {#each BOARD_SIZES as n}
+        <label class="choice" class:chosen={$game.size == n}>
+          <input
+            type="radio"
+            name="size"
+            checked={$game.size == n}
+            on:change={() => setRules({ size: n })}
+          />
+          {n}×{n}
+        </label>
+      {/each}
+    </fieldset>
+    {#if $game.size > 6}<p>Letters will be small on phones.</p>{/if}
     <button disabled={!enough} on:click={() => start()}>
       {$game.phase == "over" ? "Play again" : "Start"}
     </button>
@@ -268,10 +298,6 @@
     overscroll-behavior: none;
   }
   .wrap {
-    --p0: #076b78;
-    --p1: #b3134f;
-    --p2: #5b3cc4;
-    --p3: #8a5a00;
     font-family: "Bild Variable Web", sans-serif;
     color: var(--off-black);
     box-sizing: border-box;
@@ -282,10 +308,6 @@
     align-items: center;
     gap: 12px;
   }
-  .p0 { --player: var(--p0); }
-  .p1 { --player: var(--p1); }
-  .p2 { --player: var(--p2); }
-  .p3 { --player: var(--p3); }
   h1 { font-size: 2.5rem; margin: 24px 0 8px; text-align: center; }
   h2 { font-size: 1.25rem; margin: 0; color: var(--player); overflow-wrap: anywhere; }
   p { margin: 0; text-align: center; max-width: 32ch; }
@@ -310,9 +332,12 @@
   button:disabled { opacity: 0.45; cursor: default; }
   header { width: min(100%, 480px); display: flex; gap: 12px; }
   .player { display: grid; flex: 1; min-width: 0; color: var(--player); }
+  .crowded { width: 100%; overflow-x: auto; justify-content: safe center; }
+  .crowded .player { flex: 0 0 72px; }
   .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .status { height: 1.2em; font-size: 0.9rem; }
   .player strong { font-size: 2.25rem; line-height: 1; font-variant-numeric: tabular-nums; }
+  .crowded .player strong { font-size: 1.5rem; }
   .dots { display: inline-flex; gap: 4px; }
   .dots i {
     width: 7px;
@@ -330,5 +355,6 @@
   .count { font-size: 8rem; font-weight: bold; margin: auto; }
   .quiet { padding: 10px 16px; font-size: 1rem; background: none; border: 1px solid; }
   .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 24px; width: min(100%, 480px); }
+  .columns.many { width: min(100%, 960px); }
   .total { font-size: 2.5rem; }
 </style>

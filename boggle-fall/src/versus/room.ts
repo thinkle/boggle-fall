@@ -5,14 +5,16 @@
    reason when the answer is no. */
 import { letterbank } from "../letterbank";
 import {
+  BOARD_SIZES,
   DEFAULT_LENGTH,
+  DEFAULT_SIZE,
   MAX_PLAYERS,
-  SIZE,
   WORD_LENGTHS,
   bestScore,
   findAnyWord,
   removeTiles,
   resolvePath,
+  shuffleVotesNeeded,
   tilesFor,
   toWord,
   type Board,
@@ -39,6 +41,7 @@ export type Room = {
   phase: Phase;
   ended: Ending | null;
   minLength: number;
+  size: number;
   startAt: number; // when the countdown ends
   updated: number;
   nextId: number;
@@ -61,10 +64,11 @@ export function newRoom(now: number): Room {
     phase: "lobby",
     ended: null,
     minLength: DEFAULT_LENGTH,
+    size: DEFAULT_SIZE,
     startAt: 0,
     updated: now,
     nextId: 1,
-    board: Array(SIZE * SIZE).fill(null),
+    board: [],
     bag: [],
     seats: [],
     moves: [],
@@ -89,6 +93,7 @@ export function view(room: Room, { token, here, now }: Context) {
     phase,
     ended: room.ended,
     minLength: room.minLength,
+    size: room.size,
     // Don't let anyone read the board early
     board: phase == "countdown" ? room.board.map(() => null) : room.board,
     bagCount: room.bag.length,
@@ -211,12 +216,12 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
     room.phase = "countdown";
     room.startAt = ctx.now + COUNTDOWN_MS;
     do {
-      let tiles = Array.from({ length: tilesFor(seats.length) }, () => ({
+      let tiles = Array.from({ length: tilesFor(seats.length, room.size) }, () => ({
         id: room.nextId++,
         letter: letters[Math.floor(Math.random() * letters.length)],
       }));
-      room.board = tiles.slice(0, SIZE * SIZE);
-      room.bag = tiles.slice(SIZE * SIZE);
+      room.board = tiles.slice(0, room.size ** 2);
+      room.bag = tiles.slice(room.size ** 2);
     } while (!playable(room, room.board));
     return null;
   }
@@ -256,19 +261,29 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
     let voters = inRound(room).filter((s) => ctx.here.has(s.token));
     if (voters.every((s) => s.stuck)) {
       end(room, "stuck");
-    } else if (voters.every((s) => s.shuffle || s.stuck)) {
-      // Being stuck counts as a yes: a new board can only help
+      return null;
+    }
+    // Being stuck counts as a yes, once someone asks: a new board can only help
+    let wanted = voters.filter((s) => s.shuffle || s.stuck).length;
+    let asked = voters.some((s) => s.shuffle);
+    if (asked && wanted >= shuffleVotesNeeded(voters.length)) {
       if (!stir(room, true)) resetVotes(room);
     }
     return null;
   }
 
-  /* One rule for everyone, changed only between rounds */
-  function setMinLength(room: Room, ctx: Context, length: number): Refusal {
+  /* The same for everyone, and changed only between rounds */
+  function setRules(
+    room: Room,
+    ctx: Context,
+    { minLength, size }: Partial<Pick<Room, "minLength" | "size">>
+  ): Refusal {
     refresh(room, ctx);
-    if (!midGame(room) && WORD_LENGTHS.includes(length)) room.minLength = length;
+    if (midGame(room)) return null;
+    if (minLength && WORD_LENGTHS.includes(minLength)) room.minLength = minLength;
+    if (size && BOARD_SIZES.includes(size)) room.size = size;
     return null;
   }
 
-  return { join, start, claim, vote, setMinLength };
+  return { join, start, claim, vote, setRules };
 }

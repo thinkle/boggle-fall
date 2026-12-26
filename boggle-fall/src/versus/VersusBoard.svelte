@@ -7,9 +7,9 @@
   import { claim, rejection, setTracing } from "./connection";
   import { dictionary } from "./dictionary";
   import {
-    SIZE,
     findPath,
     resolvePath,
+    sizeOf,
     toWord,
     touching,
     type GameState,
@@ -36,6 +36,7 @@
   let sweepSeat = 0;
   let sweepTimer: ReturnType<typeof setTimeout>;
   $: onState(state); // first, so everything below sees the new board
+  $: size = sizeOf(board);
   $: minLength = state.minLength;
   $: word = toWord(resolvePath(board, path) ?? []);
   $: ready = word.length >= minLength && dictionary.words.has(word);
@@ -130,22 +131,23 @@
 
   function tileAt(e: PointerEvent, reach: number) {
     let box = grid.getBoundingClientRect();
-    let cell = box.width / SIZE;
+    let cell = box.width / size;
     let x = (e.clientX - box.left) / cell;
     let y = (e.clientY - box.top) / cell;
     let col = Math.floor(x);
     let row = Math.floor(y);
-    if (col < 0 || row < 0 || col >= SIZE || row >= SIZE) return null;
+    if (col < 0 || row < 0 || col >= size || row >= size) return null;
     // A circle, so diagonal drags don't clip the neighbours
     if (Math.hypot(x - col - 0.5, y - row - 0.5) > reach) return null;
-    return board[row * SIZE + col];
+    return board[row * size + col];
   }
   function canFollow(id: number) {
     if (!path.length) return true;
     let last = path[path.length - 1];
     return touching(
       board.findIndex((t) => t?.id == last),
-      board.findIndex((t) => t?.id == id)
+      board.findIndex((t) => t?.id == id),
+      size
     );
   }
   function down(e: PointerEvent) {
@@ -198,7 +200,7 @@
 
   function line(cells: number[]) {
     return cells
-      .map((i) => `${(i % SIZE) + 0.5},${Math.floor(i / SIZE) + 0.5}`)
+      .map((i) => `${(i % size) + 0.5},${Math.floor(i / size) + 0.5}`)
       .join(" ");
   }
 </script>
@@ -237,6 +239,7 @@
 <!-- svelte-ignore a11y-no-static-element-interactions -->
 <div
   class="grid"
+  style:--size={size}
   bind:this={grid}
   style:--mine="var(--p{seat})"
   style:--theirs="var(--p{sweepSeat})"
@@ -248,8 +251,8 @@
   {#each board.map((tile, i) => ({ tile, i })).filter((c) => c.tile) as { tile, i } (tile?.id)}
     <div
       class="cell"
-      style:left="{(i % SIZE) * 20}%"
-      style:top="{Math.floor(i / SIZE) * 20}%"
+      style:left="{((i % size) * 100) / size}%"
+      style:top="{(Math.floor(i / size) * 100) / size}%"
       in:fly={{ y: -160, duration: 450 }}
       out:scale={{ duration: 180, start: 1.4 }}
     >
@@ -263,7 +266,7 @@
       </div>
     </div>
   {/each}
-  <svg viewBox="0 0 {SIZE} {SIZE}" aria-hidden="true">
+  <svg viewBox="0 0 {size} {size}" aria-hidden="true">
     {#if sweep.length}
       <polyline
         class="their-line"
@@ -301,14 +304,15 @@
   .share { height: 5px; margin-top: 3px; border-radius: 3px; background: #ddd; }
   .share i { display: block; height: 100%; border-radius: 3px; background: currentColor; }
   .grid {
-    --cell: min(calc((100vw - 32px) / 5), calc((100dvh - 390px) / 5), 92px);
+    --cell: min(calc((100vw - 32px) / var(--size)), calc((100dvh - 390px) / var(--size)), 92px);
     --block-width: calc(var(--cell) * 0.82);
     --block-height: var(--block-width);
+    --block-radius: calc(var(--cell) * 0.12);
     --block-font-size: calc(var(--cell) * 0.42);
     position: relative;
     flex: none;
-    width: calc(var(--cell) * 5);
-    height: calc(var(--cell) * 5);
+    width: calc(var(--cell) * var(--size));
+    height: calc(var(--cell) * var(--size));
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
@@ -317,13 +321,14 @@
   }
   .cell {
     position: absolute;
-    width: 20%;
-    height: 20%;
+    width: var(--cell);
+    height: var(--cell);
     display: grid;
     place-content: center;
     transition: top 350ms cubic-bezier(0.5, 0, 0.75, 1), left 350ms;
   }
-  .ring { border-radius: 10px; }
+  .ring { border-radius: calc(var(--cell) * 0.14); }
+  .ring :global(.letter-score) { font-size: calc(var(--cell) * 0.17); right: 7%; bottom: 7%; }
   .theirs { animation: ring 80ms both; }
   @keyframes ring {
     to { box-shadow: 0 0 0 4px var(--theirs); }

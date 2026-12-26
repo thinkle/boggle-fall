@@ -7,7 +7,7 @@
         ".read": "$code.matches(/^[2-9][A-HJKMNP-Z]$/)",
         "game": {
           ".write": "$code.matches(/^[2-9][A-HJKMNP-Z]$/) && newData.exists()",
-          ".validate": "newData.isString() && newData.val().length < 20000"
+          ".validate": "newData.isString() && newData.val().length < 60000"
         },
         "here": {
           "$token": {

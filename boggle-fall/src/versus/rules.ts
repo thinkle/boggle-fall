@@ -1,14 +1,20 @@
 /* Shared-board rules for head-to-head play. Pure: no DOM, network or stores,
    so they can be tested on their own. */
 
-export const SIZE = 5;
-export const MAX_PLAYERS = 4;
+export const BOARD_SIZES = [5, 6, 8, 10]; // letters along each side
+export const DEFAULT_SIZE = 5;
+export const MAX_PLAYERS = 16;
 export const WORD_LENGTHS = [3, 4, 5]; // choices for the shortest word allowed
 export const DEFAULT_LENGTH = 4;
 
-/* Bigger tables get more letters, so rounds last about as long */
-export function tilesFor(playerCount: number) {
-  return 60 + 20 * Math.max(0, playerCount - 2);
+/* Bigger tables get more letters, so everyone gets a fair few words */
+export function tilesFor(playerCount: number, size: number) {
+  return size * size + 35 + 20 * Math.max(0, playerCount - 2);
+}
+
+/* Small groups all have to agree to a shuffle; a crowd never would */
+export function shuffleVotesNeeded(voters: number) {
+  return voters <= 4 ? voters : Math.floor(voters / 2) + 1;
 }
 
 export type Tile = { id: number; letter: string };
@@ -36,6 +42,7 @@ export type GameState = {
   phase: Phase;
   ended: Ending | null; // why the last round finished
   minLength: number;
+  size: number; // for the next round; the board on show may differ
   board: Board;
   bagCount: number;
   // Anyone waiting comes after everyone in the round
@@ -62,11 +69,16 @@ export function makeDictionary(words: string[]): Dictionary {
   return { words: new Set(words), prefixes };
 }
 
-export function touching(a: number, b: number) {
+/* Boards are square, so their length says how wide they are */
+export function sizeOf(board: Board) {
+  return Math.sqrt(board.length);
+}
+
+export function touching(a: number, b: number, size: number) {
   return (
     a != b &&
-    Math.abs((a % SIZE) - (b % SIZE)) < 2 &&
-    Math.abs(Math.floor(a / SIZE) - Math.floor(b / SIZE)) < 2
+    Math.abs((a % size) - (b % size)) < 2 &&
+    Math.abs(Math.floor(a / size) - Math.floor(b / size)) < 2
   );
 }
 
@@ -76,7 +88,7 @@ export function resolvePath(board: Board, ids: number[]): Tile[] | null {
   let indices = ids.map((id) => board.findIndex((t) => t?.id === id));
   if (indices.includes(-1)) return null;
   for (let i = 1; i < indices.length; i++) {
-    if (!touching(indices[i - 1], indices[i])) return null;
+    if (!touching(indices[i - 1], indices[i], sizeOf(board))) return null;
   }
   return indices.map((i) => board[i] as Tile);
 }
@@ -87,19 +99,20 @@ export function toWord(tiles: Tile[]) {
 
 /* Remove tiles; what's above falls, and the bag refills from the top. */
 export function removeTiles(board: Board, ids: number[], bag: Tile[]) {
-  let next: Board = Array(SIZE * SIZE).fill(null);
+  let size = sizeOf(board);
+  let next: Board = Array(board.length).fill(null);
   let rest = [...bag];
-  for (let col = 0; col < SIZE; col++) {
-    let row = SIZE - 1;
-    for (let r = SIZE - 1; r >= 0; r--) {
-      let tile = board[r * SIZE + col];
+  for (let col = 0; col < size; col++) {
+    let row = size - 1;
+    for (let r = size - 1; r >= 0; r--) {
+      let tile = board[r * size + col];
       if (tile && !ids.includes(tile.id)) {
-        next[row * SIZE + col] = tile;
+        next[row * size + col] = tile;
         row--;
       }
     }
     for (; row >= 0; row--) {
-      next[row * SIZE + col] = rest.shift() || null;
+      next[row * size + col] = rest.shift() || null;
     }
   }
   return { board: next, bag: rest };
@@ -111,12 +124,13 @@ function search(
   keep: (word: string) => boolean,
   done: (word: string) => boolean
 ): number[] | null {
+  let size = sizeOf(board);
   function walk(path: number[], word: string): number[] | null {
     if (done(word)) return path;
     let last = path[path.length - 1];
     for (let i = 0; i < board.length; i++) {
       let tile = board[i];
-      if (!tile || path.includes(i) || !touching(last, i)) continue;
+      if (!tile || path.includes(i) || !touching(last, i, size)) continue;
       if (!keep(word + tile.letter)) continue;
       let found = walk([...path, i], word + tile.letter);
       if (found) return found;
