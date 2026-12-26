@@ -1,16 +1,15 @@
-# Publish letter-drop.web.app whenever main changes.
+# Test every push, and publish letter-drop.web.app when main passes.
 # Includes the database rules. The key is a service account limited to deploying.
-name: Deploy
+name: Test and deploy
 
 on:
   push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency: deploy
+concurrency: deploy-${{ github.ref }}
 
 jobs:
   deploy:
@@ -26,8 +25,10 @@ jobs:
           cache: npm
           cache-dependency-path: boggle-fall/package-lock.json
       - run: npm ci
+      - run: npm test
       - run: npm run build
       - name: Deploy site and database rules
+        if: github.ref == 'refs/heads/main'
         env:
           KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/key.json

@@ -5,7 +5,9 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
 ## Shipping
 - Merging or pushing to `main` deploys the site and `database.rules.json` through
   `.github/workflows/deploy.yml`. Nobody needs a laptop or Firebase login.
-- Nothing tests the code before it goes live, so run `npm ci && npm run build` in `boggle-fall/` first.
+- Every push runs `npm test`, and a failure stops the deploy. The tests cover the head-to-head rules
+  (`src/versus/room.test.ts`), not the screens, Firebase or solo. When you change a rule, change its test.
+- Before pushing, run `npm ci && npm test && npm run build` in `boggle-fall/`.
   `npm run check` lists about 46 old type errors; add none in `src/versus`.
 - This repo is public: no secrets or personal files.
 - `word-fall.netlify.app` only redirects here (`boggle-fall/netlify.toml`).
