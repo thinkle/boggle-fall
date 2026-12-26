@@ -1,21 +1,17 @@
-<script lang="ts">  
+<script lang="ts">
+  import { praise } from "./scoring";
   export let lastScoreGap: number;
   export let score : number;
   export let word : string;
   let percentage = score/(score+lastScoreGap);
   $: percentage = score/(score+lastScoreGap);
+  $: message = praise(score, score + lastScoreGap);
 </script>
 
 {#key word}
   <div class="halo" style:--percentage={percentage}>
-    {#if lastScoreGap == 0}
-      <div class="congrats">Best Word!</div>
-    {:else if percentage > 0.85}
-      <div>Not bad!</div>
-    {:else if score > 31 && percentage > 0.51}
-      <div>Nice one!</div>
-    {:else if score > 15 && percentage > 0.34}
-      <div>Alright!</div>
+    {#if message}
+      <div>{message}</div>
     {/if}
   </div>
 {/key}
