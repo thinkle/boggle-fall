@@ -1,0 +1,67 @@
+import { beforeEach, expect, test, vi } from "vitest";
+import { get } from "svelte/store";
+
+// The solo game reads its settings from the browser as it loads
+let saved: Record<string, string> = {};
+vi.stubGlobal("localStorage", {
+  getItem: (k: string) => saved[k] ?? null,
+  setItem: (k: string, v: string) => (saved[k] = v),
+});
+vi.stubGlobal("window", { location: { hash: "#r1" } });
+
+let game: typeof import("./stores");
+beforeEach(async () => {
+  saved = { mode: "Seven Words" }; // retired
+  vi.resetModules();
+  game = await import("./stores");
+});
+const board = () => get(game.letters);
+const onBoard = () => board().filter((l) => l.letter).length;
+
+test("someone whose mode is gone gets 75 letters", () => {
+  expect(get(game.mode)).toBe("75 Letters");
+  expect([onBoard(), get(game.supply)]).toEqual([25, 50]);
+});
+
+test("each mode deals exactly its number of letters, then leaves gaps", () => {
+  for (let mode of game.MODES.filter((m) => m != game.INFINITE)) {
+    game.changeMode(mode);
+    let dealt = new Set<number>();
+    while (onBoard()) {
+      for (let l of board()) if (l.letter) dealt.add(l.id);
+      game.replaceLetter(board().filter((l) => l.letter).at(-1)!);
+    }
+    expect(dealt.size).toBe(game.LETTER_LIMITS[mode]);
+    expect(board().length).toBe(25);
+  }
+});
+
+test("letters fall, so gaps are never below a letter", () => {
+  game.changeMode("50 Letters");
+  for (let i = 0; i < 38; i++) game.replaceLetter(board().filter((l) => l.letter)[i % 9]);
+  board().forEach((l, i) => {
+    if (l.letter && i < 20) expect(board()[i + 5].letter).not.toBe("");
+  });
+});
+
+test("endless never runs out", () => {
+  game.changeMode(game.INFINITE);
+  for (let i = 0; i < 500; i++) game.replaceLetter(board()[24]);
+  expect(onBoard()).toBe(25);
+});
+
+test("changing mode starts over on the same board", () => {
+  let before = board().map((l) => l.letter);
+  game.replaceLetter(board()[24]);
+  game.score.set(50);
+  game.changeMode("100 Letters");
+  expect(board().map((l) => l.letter)).toEqual(before);
+  expect([get(game.score), get(game.supply)]).toEqual([0, 75]);
+});
+
+test("a redeal changes the letters but not how many there are", () => {
+  let ids = board().map((l) => l.id);
+  game.redeal();
+  expect(board().some((l) => ids.includes(l.id))).toBe(false);
+  expect([onBoard(), get(game.supply)]).toEqual([25, 50]);
+});

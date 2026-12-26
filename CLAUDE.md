@@ -6,13 +6,15 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
 - Merging or pushing to `main` deploys the site and `database.rules.json` through
   `.github/workflows/deploy.yml`. Nobody needs a laptop or Firebase login.
 - Every push runs `npm test`, and a failure stops the deploy. The tests cover the head-to-head rules
-  (`src/versus/room.test.ts`), not the screens, Firebase or solo. When you change a rule, change its test.
+  (`src/versus/room.test.ts`) and solo's supply of letters (`src/stores.test.ts`), not the screens or
+  Firebase. When you change a rule, change its test.
 - Before pushing, run `npm ci && npm test && npm run build` in `boggle-fall/`.
   `npm run check` lists about 46 old type errors; add none in `src/versus`.
 - This repo is public: no secrets or personal files.
 - `word-fall.netlify.app` only redirects here (`boggle-fall/netlify.toml`).
 
 ## Code
+- Games are limited by letters, always a whole number of boards, never by words or time (solo also has endless).
 - Solo: `src/App.svelte`, `src/stores.ts`, `src/words.ts`; scoring shared with head-to-head in `src/scoring.ts`.
 - Head-to-head (`/versus`, up to 16 players) is in `src/versus/`:
   - `rules.ts`: board rules, pure.

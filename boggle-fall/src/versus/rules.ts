@@ -1,15 +1,18 @@
 /* Shared-board rules for head-to-head play. Pure: no DOM, network or stores,
    so they can be tested on their own. */
 
-export const BOARD_SIZES = [5, 6, 8, 10]; // letters along each side
+export const BOARD_SIZES = [5, 6, 7, 8, 10]; // letters along each side
 export const DEFAULT_SIZE = 5;
 export const MAX_PLAYERS = 16;
 export const WORD_LENGTHS = [3, 4, 5]; // choices for the shortest word allowed
 export const DEFAULT_LENGTH = 4;
 
-/* Bigger tables get more letters, so everyone gets a fair few words */
+/* Bigger tables get more letters, so everyone gets a fair few words. Rounded up
+   to whole boards. */
 export function tilesFor(playerCount: number, size: number) {
-  return size * size + 35 + 20 * Math.max(0, playerCount - 2);
+  let board = size * size;
+  let enough = board + 35 + 20 * Math.max(0, playerCount - 2);
+  return Math.ceil(enough / board) * board;
 }
 
 /* Small groups all have to agree to a shuffle; a crowd never would */

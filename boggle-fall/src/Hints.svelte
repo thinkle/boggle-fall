@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { areTouching, bestCurrentScore, gameOver, letters } from "./stores";
+  import { onDestroy } from "svelte";
+  import { bestCurrentScore, gameOver, letters, redeal, supply } from "./stores";
   import type { Letter } from "./stores";
   import { letterTrees } from "./stores";
   import { findMatchingWords, scoreWord } from "./words";
@@ -72,8 +73,8 @@
       // will be two rows away)
       if (Math.abs(lastCol - col) <= 1 && Math.abs(lastRow - row) <= 1) {
         let neighbor = $letters[idx];
-        // Make sure we haven't already used this letter...
-        if (ltrs.indexOf(neighbor) == -1) {
+        // Make sure it isn't a gap or a letter we've already used...
+        if (neighbor?.letter && ltrs.indexOf(neighbor) == -1) {
           result = [
             ...result,
             ...findWordsStartingWith([...ltrs, neighbor], possibleWords),
@@ -90,12 +91,13 @@
     $letterTrees.clear();
     $letterTrees = $letterTrees;
     for (let ltr of $letters) {
+      if (!ltr.letter) continue;
       words = [...words, ...findWordsStartingWith([ltr])];
     }
     // Unique
     words = words.filter((v, i) => words.indexOf(v) == i);
     let scores = words.map(scoreWord);
-    highest = Math.max(...scores);
+    highest = Math.max(0, ...scores);
     $bestCurrentScore = highest;
     let nodes = [];
     for (let [letter, node] of $letterTrees) {
@@ -116,9 +118,17 @@
   let bigWords: string[];
   $: bigWords = words.filter((w) => w.length > 5);
 
-  $: if (words.length == 0) {
-    $gameOver = true;
+  // Leave the last board up for a moment, so the end isn't a surprise
+  const ENDING_MS = 2500;
+  let ending: ReturnType<typeof setTimeout>;
+  $: noticeDeadBoard(words);
+  function noticeDeadBoard(words: string[]) {
+    clearTimeout(ending);
+    if (words.length || $gameOver) return;
+    if ($supply > 0) redeal();
+    else ending = setTimeout(() => ($gameOver = true), ENDING_MS);
   }
+  onDestroy(() => clearTimeout(ending));
 
   let allDone = false;
   let reallyDone = false;
@@ -145,8 +155,10 @@
 </script>
 
 <div>
-  {#if words.length == 0}
-    <div class="pop-up">No more words!</div>
+  {#if $gameOver}
+    <!-- nothing left to say -->
+  {:else if words.length == 0}
+    <div class="ending" role="status">No more words!</div>
   {:else if allDone}
     <div class="pop-up">
       <button class="close" on:click={() => (allDone = false)}>&times;</button>
@@ -216,6 +228,19 @@
     justify-content: space-between;
     align-items: center;
     text-align: left;
+  }
+  /* Clear of the board, so you can see what was left */
+  .ending {
+    position: fixed;
+    top: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 8px 16px;
+    border-radius: 8px;
+    background-color: var(--theme-color);
+    font-size: 1.25rem;
+    white-space: nowrap;
+    z-index: 999;
   }
   .small {
     font-size: small;

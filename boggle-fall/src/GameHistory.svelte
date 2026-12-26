@@ -1,13 +1,6 @@
 <script lang="ts">
   import { getDateFromSeed } from "./pseudorandom";
-  import {
-    gameHistory,
-    SEVEN,
-    FIFTEEN,
-    THIRTY1,
-    TWO,
-    INFINITE,
-  } from "./stores";
+  import { gameHistory, MODES } from "./stores";
   import type { GameHistory } from "./stores";
 
   let gamesByMode: { [key: string]: GameHistory[] } = {};
@@ -24,13 +17,18 @@
       gameList.sort((a, b) => b.score - a.score);
     }
   }
+  // Modes we used to have come last, so nobody loses their old scores
+  $: modes = [
+    ...MODES.filter((m) => gamesByMode[m]),
+    ...Object.keys(gamesByMode).filter((m) => !MODES.includes(m)),
+  ];
   let showMode = false;
 </script>
 
 <div class="high-scores">
   <button on:click={() => (showMode = !showMode)}>HS</button>
   {#if showMode}
-    {#each [SEVEN, FIFTEEN, THIRTY1, TWO, INFINITE].filter((m) => gamesByMode[m]) as mode}
+    {#each modes as mode}
       <div class="col">
         <h2>{mode}</h2>
         <ol>

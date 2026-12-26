@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { CLASH_MS, createReferee, newRoom, type Room } from "./room";
-import { MAX_PLAYERS, findAnyWord, makeDictionary } from "./rules";
+import { MAX_PLAYERS, findAnyWord, makeDictionary, tilesFor } from "./rules";
 
 const POINTS: Record<string, number> = {
   cat: 5, cats: 9, cast: 9, act: 5, dog: 6, dogs: 10, sat: 4,
@@ -164,6 +164,11 @@ describe("votes and endings", () => {
     expect(room).toMatchObject({ phase: "over", ended: "words" });
     expect(scores(room)).toEqual([6, 5, 0]);
   });
+});
+
+test("letters come in whole boards, with more for more players", () => {
+  expect([5, 6, 7, 8, 10].map((size) => tilesFor(2, size))).toEqual([75, 72, 98, 128, 200]);
+  expect([2, 4, 8, 16].map((players) => tilesFor(players, 5))).toEqual([75, 100, 200, 350]);
 });
 
 describe("seats", () => {

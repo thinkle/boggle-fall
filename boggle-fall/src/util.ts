@@ -10,10 +10,6 @@ export function getPageOffset(el: HTMLElement) {
 }
 
 let shortenings: { [key: string]: string } = {
-  Fifteen: "15",
-  "Thirty-One": "31",
-  Two: "2",
-  Seven: "7",
   " Regular": "",
   "No Hints": "-",
   " Easy": "",

@@ -15,14 +15,14 @@
   <div> <!-- left -->
     {#if halfway - min > 1}      
       <svelte:self {min} max={halfway-1} {scores} {bestScore}/>
-    {:else}      
+    {:else if halfway > min}      
       <Leaf {bestScore} {scores}  n={min}/>
     {/if}
   </div>
   <div> <!-- right -->
     {#if max - halfway > 1 }      
       <svelte:self min={halfway+1} {max} {scores} {bestScore}/>
-    {:else}      
+    {:else if max > halfway}      
       <Leaf {bestScore} {scores}  n={max}/>
     {/if}
   </div>

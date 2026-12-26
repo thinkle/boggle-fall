@@ -3,30 +3,29 @@ const rowSize = 5;
 const gridLength = rowSize ** 2;
 
 export const INFINITE = "∞ Words";
-export const SEVEN = "Seven Words";
-export const FIFTEEN = "Fifteen Words";
-export const TWO = "Two Minutes!";
-export const THIRTY1 = "Thirty-One Words";
+const DEFAULT_MODE = "75 Letters";
+/* How many letters each mode deals in all: two, three or four boards' worth */
+export const LETTER_LIMITS: { [mode: string]: number } = {
+  "50 Letters": 2 * gridLength,
+  [DEFAULT_MODE]: 3 * gridLength,
+  "100 Letters": 4 * gridLength,
+  [INFINITE]: Infinity,
+};
+export const MODES = Object.keys(LETTER_LIMITS);
 
-type Mode =
-  | "Thirty-One Words"
-  | "Two Minutes!"
-  | "Fifteen Words"
-  | "Seven Words"
-  | "∞ Words";
+/* One of MODES, or in old high scores a mode we no longer have */
+type Mode = string;
 
-let defaultMode: Mode = "Seven Words";
 let localMode = localStorage.getItem("mode");
-if (localMode && [INFINITE, FIFTEEN, TWO, THIRTY1, SEVEN].includes(localMode)) {
-  defaultMode = localMode;
-}
+let defaultMode: Mode =
+  localMode && MODES.includes(localMode) ? localMode : DEFAULT_MODE;
 
 export let mode: Writable<Mode> = writable(defaultMode);
 mode.subscribe(($mode) => localStorage.setItem("mode", $mode));
 
 export type Letter = {
   id: number;
-  letter: string;
+  letter: string; // "" is a gap, once the letters have run out
   selected?: boolean;
 };
 import { letterbank } from "./letterbank";
@@ -130,22 +129,53 @@ export function areTouching(a: Letter, b: Letter) {
   }
 }
 
+/* Letters still to fall */
+export let supply = writable(0);
+
 letters.set(generateInitialLetters());
 
 function makeNewLetter() {
   lastIndex++;
+  let left = get(supply);
+  if (left > 0) supply.set(left - 1);
   return {
-    letter: getRandomLetter(),
+    letter: left > 0 ? getRandomLetter() : "",
     id: lastIndex,
   };
 }
 
-export function resetLetters() {
-  let newLetters = generateInitialLetters();
-  letters.set(newLetters);
+/* Swap every letter on the board for a new one, leaving the gaps alone and the
+   supply as it was. For a board with no words while there are letters to come. */
+export function redeal() {
+  letters.update(($letters) =>
+    $letters.map((l) =>
+      l.letter ? { id: ++lastIndex, letter: getRandomLetter() } : l
+    )
+  );
+}
+
+/* Counts up with each new game */
+export let round = writable(0);
+
+export function startGame(seed: number, seedMode: "daily" | "random") {
+  prng.reset(seed, seedMode);
+  words.set([]);
+  selected.set([]);
+  score.set(0);
+  gameOver.set(false);
+  letters.set(generateInitialLetters());
+  round.update((n) => n + 1);
+}
+
+/* Changing how many letters there are only makes sense from the start, so
+   begin again on the same board */
+export function changeMode(newMode: Mode) {
+  mode.set(newMode);
+  startGame(prng.getSeed(), prng.mode);
 }
 
 function generateInitialLetters() {
+  supply.set(LETTER_LIMITS[get(mode)]);
   let letters = [];
   for (let i = 0; i < gridLength; i++) {
     letters.push(makeNewLetter());
@@ -188,9 +218,8 @@ gameHistory.subscribe(($history) => {
   localStorage.setItem("history", JSON.stringify($history));
 });
 
-export let bestGame = derived([gameHistory], ([$gameHistory]) => {
+export let bestGame = derived([gameHistory, mode], ([$gameHistory, $mode]) => {
   let highest: GameHistory | null = null;
-  let $mode = get(mode);
   for (let h of $gameHistory) {
     if (h.mode == $mode) {
       if (!highest || h.score > highest.score) {
@@ -203,10 +232,6 @@ export let bestGame = derived([gameHistory], ([$gameHistory]) => {
 export let gameOver = writable(false);
 
 export let score = writable(0);
-
-export let startTime = writable(0);
-
-export let timerDone = writable(false);
 
 export let bestCurrentScore = writable(0);
 

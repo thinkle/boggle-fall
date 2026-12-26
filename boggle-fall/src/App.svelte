@@ -15,18 +15,16 @@
     score,
     toLetters,
     gameHistory,
-    timerDone,
     mode,
-    startTime,
     gameOver,
     hintMode,
     prng,
+    round,
   } from "./stores";
   import HintTree2D from "./HintTree2D.svelte";
   import GameHistory from "./GameHistory.svelte";
 
   function saveGame() {
-    $gameOver = true;
     $gameHistory = [
       ...$gameHistory,
       {
@@ -41,19 +39,7 @@
     $selected = [];
   }
 
-  $: if (
-    ($mode == "Thirty-One Words" && $words.length == 31) ||
-    ($mode == "Fifteen Words" && $words.length == 15) ||
-    ($mode == "Seven Words" && $words.length == 7)
-  ) {
-    saveGame();
-    $gameOver = true;
-  } else if ($mode == "Two Minutes!" && $timerDone) {
-    saveGame();
-    $gameOver = true;
-  } else if ($gameOver) {
-    saveGame();
-  }
+  $: if ($gameOver) saveGame();
 </script>
 
 <GameHistory />
@@ -61,7 +47,7 @@
   <TitleBar score={$score} />
   <div class="center" on:click|stopPropagation>
     {#if !$gameOver}
-      <GameGrid autoFinishMode={$mode == "Two Minutes!"}></GameGrid>
+      {#key $round}<GameGrid />{/key}
       {#if $hintMode != "none"}
         <HintTree2D
           stems={Array.from($letterTrees.values())}

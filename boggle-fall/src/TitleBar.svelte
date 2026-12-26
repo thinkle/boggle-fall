@@ -3,22 +3,19 @@
   import Score from "./Score.svelte";
 
   import {
-    words,
     mode,
-    THIRTY1,
-    FIFTEEN,
-    TWO,
+    MODES,
     INFINITE,
-    SEVEN,
+    LETTER_LIMITS,
+    changeMode,
+    supply,
     hintModes,
     hintMode,
   } from "./stores";
-  import Countdown from "./Countdown.svelte";
   import Hints from "./Hints.svelte";
   import { shorten } from "./util";
   export let score: number;
   let info = false;
-  let modes = [THIRTY1, FIFTEEN, SEVEN, TWO, INFINITE];
 
   // Head to head is its own page, but this is where people look for it
   const VERSUS = "versus";
@@ -28,21 +25,10 @@
       select.value = $mode;
       window.location.href = "/versus";
     } else {
-      $mode = select.value as typeof $mode;
+      changeMode(select.value);
     }
   }
 
-  let wordCount = 0;
-  // little bits...
-  let b1: boolean, b2: boolean, b4: boolean, b8: boolean, b16: boolean;
-  $: count = $words.length;
-  $: {
-    b1 = (count & 1) !== 0;
-    b2 = (count & 2) !== 0;
-    b4 = (count & 4) !== 0;
-    b8 = (count & 8) !== 0;
-    b16 = (count & 16) !== 0;
-  }
   let innerWidth = 0;
 
   function maybeShorten(word: string, innerWidth: number) {
@@ -63,7 +49,7 @@
 >
   <button on:click={() => (info = !info)}>?</button>
   <select value={$mode} on:change={pickMode} aria-label="Game mode">
-    {#each modes as m}
+    {#each MODES as m}
       <option value={m}>{maybeShorten(m, innerWidth)}</option>
     {/each}
     <option value={VERSUS}>Head to Head</option>
@@ -75,19 +61,8 @@
       {/each}
     </select>
     <Hints />
-    {#if $mode == THIRTY1}
-      <div class="bit" class:active={b16}></div>
-    {/if}
-    {#if $mode == THIRTY1 || $mode == FIFTEEN}
-      <div class="bit" class:active={b8}></div>
-    {/if}
-    {#if $mode == THIRTY1 || $mode == FIFTEEN || $mode == SEVEN}
-      <div class="bit" class:active={b4}></div>
-      <div class="bit" class:active={b2}></div>
-      <div class="bit" class:active={b1}></div>
-    {/if}
-    {#if $mode == "Two Minutes!"}
-      <Countdown />
+    {#if $mode != INFINITE}
+      <span class="supply" title="Letters still to fall"><b>{$supply}</b> left</span>
     {/if}
     <Score {score}></Score>
   </div>
@@ -97,15 +72,10 @@
     <h2>
       How many points
       <br />can you rack up
-      <br />in just
-      {#if $mode == "Thirty-One Words"}
-        thirty-one words?
-      {:else if $mode == "Fifteen Words"}
-        fifteen words?
-      {:else if $mode == "Two Minutes!"}
-        two minutes?
+      {#if $mode != INFINITE}
+        <br />with just {LETTER_LIMITS[$mode]} letters?
       {:else}
-        {$mode} ???
+        <br />before you stop?
       {/if}
     </h2>
     <p>Swipe to make words by connecting adjacent letters.</p>
@@ -114,6 +84,12 @@
       After you use letters, they fall into your word list and new letters fall
       into their place.
     </p>
+    {#if $mode != INFINITE}
+      <p>
+        When the letters run out, nothing new falls. The game ends when there
+        are no words left, so make every letter count.
+      </p>
+    {/if}
     <h2>Hints</h2>
     <p>
       The bouquet of flowers is a map of all the words available on the board.
@@ -198,17 +174,8 @@
     border: 2px solid white;
   }
 
-  .bit {
-    border: 2px solid white;
-    border-radius: 50%;
-    width: 8px;
-    height: 8px;
-    display: inline-block;
-    transition: background-color 300ms;
-  }
-
-  .bit.active {
-    background-color: white;
+  .supply {
+    white-space: nowrap;
   }
 
   .horiz {

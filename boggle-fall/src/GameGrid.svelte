@@ -13,7 +13,6 @@
     words,
     replaceLetter,
     toLetters,
-    startTime,
     bestCurrentScore,
   } from "./stores";
   import { flip } from "svelte/animate";
@@ -33,6 +32,7 @@
     /* Return true if selection changes,
   false if it is unchanged...
   */
+    if (!letter.letter) return false; // a gap
     let last = $selected.at(-1);
     // If we are the last item, remove us...
     if (last == letter) {
@@ -58,14 +58,13 @@
   let lastScoreGap = -1;
   let lastScore = 0;
   let lastWord = "";
-  export let autoFinishMode = false;
   let readyToFinish = false;
 
   function finishWord(force = false) {
     let word = $selected;
     let wordString = toLetters(word);
     if (word.length > 1 && isWord(wordString)) {
-      if (autoFinishMode || force) {
+      if (force) {
         doFinishWord();
       } else {
         readyToFinish = true;
@@ -84,9 +83,6 @@
     lastScoreGap = $bestCurrentScore - points;
     lastWord = wordString;
     $words = [...$words, $selected];
-    if (!$startTime) {
-      $startTime = new Date().getTime();
-    }
     for (let i = 0; i < $selected.length; i++) {
       replaceLetter($selected[i]);
     }
@@ -305,7 +301,7 @@
   {#each $letters as letter (letter.id)}
     <div
       animate:flip
-      tabindex="0"
+      tabindex={letter.letter ? 0 : -1}
       class="letter-container"
       bind:this={letterElements[letter.id]}
       in:fly|local={{ y: -100, duration: 1000 }}
@@ -331,15 +327,17 @@
           }}          
           >
           </div> -->
-      <LetterBlock
-        selected={$selected.includes(letter) ||
-          keyboardSelected.includes(letter)}
-        letter={letter.letter}
-      />
+      {#if letter.letter}
+        <LetterBlock
+          selected={$selected.includes(letter) ||
+            keyboardSelected.includes(letter)}
+          letter={letter.letter}
+        />
+      {/if}
     </div>
   {/each}
 </main>
-{#if readyToFinish && !autoFinishMode}
+{#if readyToFinish}
   <div class="submit-holder">
     <button class="add-button" on:click={doFinishWord}> + </button>
   </div>

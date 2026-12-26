@@ -6,33 +6,22 @@
     score,
     toLetters,
     bestGame,
-    resetLetters,
+    INFINITE,
     mode,
-    startTime,
-    timerDone,
-    gameOver,
+    letters,
+    startGame,
   } from "./stores";
   import { scoreWord } from "./words";
   import { prng } from "./stores";
-  function resetGame() {
-    $words = [];
-    $score = 0;
-    $startTime = 0;
-    $timerDone = false;
-    $gameOver = false;
-    resetLetters();
-  }
-
   function newGame() {
-    prng.reset(Math.floor(Math.random() * 100000000));
-    resetGame();
+    startGame(Math.floor(Math.random() * 100000000), "random");
   }
 
   function replayGame() {
-    let seed = prng.getSeed();
-    prng.reset(seed);
-    resetGame();
+    startGame(prng.getSeed(), "random");
   }
+
+  $: leftOver = $letters.filter((l) => l.letter).length;
 
   let scores: { [key: string]: number } = {};
   let bestScore: number;
@@ -52,11 +41,17 @@
 
 <div>
   <h1>You scored {$score}</h1>
+  {#if $mode != INFINITE}
+    <p>
+      {$words.length} words, {leftOver || "no"} letter{leftOver == 1 ? "" : "s"} left on
+      the board
+    </p>
+  {/if}
   {#if $bestGame}<h2>Your high score is {$bestGame.score}</h2>{/if}
   <button on:click={newGame}>New Game</button>
   <button on:click={replayGame}>Replay</button>
-  {#if $mode == "Thirty-One Words" && $words.length == 31}
-    <WordTree min={1} max={31} {scores} {bestScore}></WordTree>
+  {#if $words.length > 2}
+    <WordTree min={1} max={$words.length} {scores} {bestScore}></WordTree>
   {/if}
 </div>
 

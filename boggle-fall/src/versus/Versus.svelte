@@ -283,7 +283,7 @@
         </label>
       {/each}
     </fieldset>
-    {#if $game.size > 6}<p>Letters will be small on phones.</p>{/if}
+    {#if $game.size > 7}<p>Letters will be small on phones.</p>{/if}
     <button disabled={!enough} on:click={() => start()}>
       {$game.phase == "over" ? "Play again" : "Start"}
     </button>
