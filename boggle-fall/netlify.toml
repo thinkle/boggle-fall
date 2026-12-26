@@ -1,0 +1,6 @@
+# The game moved. Temporary (302), so the old site can come back if wanted.
+[[redirects]]
+  from = "/*"
+  to = "https://letter-drop.web.app/:splat"
+  status = 302
+  force = true
