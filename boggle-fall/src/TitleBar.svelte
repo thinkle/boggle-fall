@@ -20,6 +20,18 @@
   let info = false;
   let modes = [THIRTY1, FIFTEEN, SEVEN, TWO, INFINITE];
 
+  // Head to head is its own page, but this is where people look for it
+  const VERSUS = "versus";
+  function pickMode(e: Event) {
+    let select = e.currentTarget as HTMLSelectElement;
+    if (select.value == VERSUS) {
+      select.value = $mode;
+      window.location.href = "/versus";
+    } else {
+      $mode = select.value as typeof $mode;
+    }
+  }
+
   let wordCount = 0;
   // little bits...
   let b1: boolean, b2: boolean, b4: boolean, b8: boolean, b16: boolean;
@@ -50,10 +62,11 @@
   on:keydown|stopPropagation
 >
   <button on:click={() => (info = !info)}>?</button>
-  <select bind:value={$mode}>
+  <select value={$mode} on:change={pickMode} aria-label="Game mode">
     {#each modes as m}
       <option value={m}>{maybeShorten(m, innerWidth)}</option>
     {/each}
+    <option value={VERSUS}>Head to Head</option>
   </select>
   <div class="horiz">
     <select bind:value={$hintMode}>

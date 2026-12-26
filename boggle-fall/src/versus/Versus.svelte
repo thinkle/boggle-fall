@@ -81,6 +81,7 @@
       <button disabled={!$online}>Join</button>
       {#if $rejection}<p role="alert">{$rejection.reason}</p>{/if}
     </form>
+    <a href="/">Play solo instead</a>
   {:else if inPlay}
     <header>
       {#each scoreboard as { player, seat } (seat)}
@@ -156,6 +157,7 @@
     {#if !enough}
       <p>Waiting for someone else to join. Up to {MAX_PLAYERS} can play.</p>
     {/if}
+    <a href="/">Play solo instead</a>
   {/if}
 </div>
 
@@ -195,6 +197,7 @@
   .choice input { position: absolute; opacity: 0; }
   .choice.chosen { background: var(--off-black); color: white; }
   .choice:focus-within { outline: 3px solid var(--p0); outline-offset: 2px; }
+  a { color: inherit; padding: 12px; }
   button { cursor: pointer; }
   button:disabled { opacity: 0.45; cursor: default; }
   header { width: min(100%, 480px); display: flex; gap: 12px; }
