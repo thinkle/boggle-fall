@@ -228,7 +228,9 @@
           <section style:--player="var(--p{seat})">
             <h2>{player.name}</h2>
             <strong class="total">{player.score}</strong>
-            <WordHistory moves={$game.moves.filter((m) => m.player == seat)} />
+            <WordHistory moves={$game.moves.filter(
+                (m) => m.player == seat || m.tied.includes(seat)
+              )} />
             {#if !player.connected}<p>Not connected</p>{/if}
           </section>
         {/each}
@@ -250,7 +252,7 @@
         {/each}
       </div>
       <p>
-        Everyone shares one board. The first to finish a word takes its letters.
+        Everyone shares one board. Finish a word to claim its letters. For a moment, a higher-scoring word can still steal them.
       </p>
     {/if}
     <fieldset>

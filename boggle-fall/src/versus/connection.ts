@@ -66,12 +66,14 @@ let here = new Set<string>();
 let tracingTokens: Record<string, boolean> = {};
 let stopListening: (() => void)[] = [];
 let countdownTimer: ReturnType<typeof setTimeout>;
+let claimTimer: ReturnType<typeof setTimeout>;
 
 const at = (path: string) => ref(db, `rooms/${current}/${path}`);
 const context = (): Context => ({ token, here, now: now() });
 
 function show() {
   clearTimeout(countdownTimer);
+  clearTimeout(claimTimer);
   if (!room) return;
   let { state, you: seat, tokens } = view(room, context());
   // Checked here too, because the database can't check names itself
@@ -86,6 +88,17 @@ function show() {
   if (state.phase == "countdown") {
     countdownTimer = setTimeout(show, Math.max(0, room.startAt - now()) + 10);
   }
+  if (state.claims.length && seat !== null) {
+    // Whoever made the word settles it. The rest step in if they've vanished.
+    let next = state.claims.reduce((a, b) => (b.due < a.due ? b : a));
+    let grace = next.player == seat ? 10 : 400 + Math.random() * 600;
+    claimTimer = setTimeout(settleClaims, Math.max(0, next.due - now()) + grace);
+  }
+}
+
+async function settleClaims() {
+  await act((r) => referee.tick(r, context()));
+  show(); // sets the next timer if there's still something to settle
 }
 
 /* Games saved by an older version may lack the newer settings */
@@ -93,6 +106,7 @@ function readRoom(saved: string): Room {
   let read: Room = JSON.parse(saved);
   read.minLength ??= DEFAULT_LENGTH;
   read.size ??= DEFAULT_SIZE;
+  read.claims ??= [];
   return read;
 }
 
@@ -112,7 +126,7 @@ async function act(change: (room: Room) => string | null) {
           if (saved === null) return null; // not loaded yet: Firebase will retry
           let next = readRoom(saved);
           refused = change(next);
-          return refused ? undefined : JSON.stringify(next);
+          return refused !== null ? undefined : JSON.stringify(next);
         },
         { applyLocally: false }
       );
@@ -175,6 +189,7 @@ function forget() {
   stopListening.forEach((stop) => stop());
   stopListening = [];
   clearTimeout(countdownTimer);
+  clearTimeout(claimTimer);
   if (current && joined) {
     remove(at(`here/${token}`));
     remove(at(`tracing/${token}`));

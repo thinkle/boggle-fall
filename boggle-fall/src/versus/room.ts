@@ -18,6 +18,7 @@ import {
   tilesFor,
   toWord,
   type Board,
+  type Claim,
   type Dictionary,
   type Ending,
   type GameState,
@@ -27,6 +28,9 @@ import {
 } from "./rules";
 
 const COUNTDOWN_MS = 3000;
+/* How long a better word has to steal the letters. The other players watch the
+   word sweep across meanwhile. */
+export const CLASH_MS = 800;
 const MAX_NAME = 14;
 
 export type Seat = {
@@ -49,6 +53,7 @@ export type Room = {
   bag: Tile[];
   seats: Seat[];
   moves: Move[];
+  claims: Claim[];
   shuffles: number;
   agreed: boolean;
 };
@@ -57,7 +62,7 @@ export type Context = {
   here: Set<string>; // who's connected
   now: number;
 };
-type Refusal = string | null;
+type Refusal = string | null; // "" is a no that needs no explaining
 
 export function newRoom(now: number): Room {
   return {
@@ -72,6 +77,7 @@ export function newRoom(now: number): Room {
     bag: [],
     seats: [],
     moves: [],
+    claims: [],
     shuffles: 0,
     agreed: false,
   };
@@ -102,6 +108,7 @@ export function view(room: Room, { token, here, now }: Context) {
       connected: here.has(token),
     })),
     moves: room.moves,
+    claims: room.claims,
     shuffles: room.shuffles,
     agreed: room.agreed,
   };
@@ -158,6 +165,9 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
     room.seats = seatsHeld(room, here);
     room.phase = phaseAt(room, now);
     room.updated = now;
+    for (let c of [...room.claims].sort((a, b) => a.due - b.due)) {
+      if (c.due <= now) award(room, c);
+    }
   }
   const midGame = (room: Room) =>
     room.phase == "countdown" || room.phase == "playing";
@@ -166,6 +176,26 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
   function settle(room: Room) {
     if (playable(room, room.board)) return;
     if (!room.bag.length || !stir(room, false)) end(room, "words");
+  }
+
+  /* Time's up for challengers: hand over the points and clear the letters */
+  function award(room: Room, claim: Claim) {
+    let { id, tiles, due, ...move } = claim;
+    if (move.tied.length) move.points = 0;
+    room.claims = room.claims.filter((c) => c != claim);
+    room.seats[move.player].score += move.points;
+    room.moves.push(move);
+    ({ board: room.board, bag: room.bag } = removeTiles(room.board, tiles, room.bag));
+    resetVotes(room);
+    // With another word still to come, it's too soon to call the board dead
+    if (!room.claims.length) settle(room);
+  }
+
+  /* Award whatever is due. "" means there was nothing to do. */
+  function tick(room: Room, ctx: Context): Refusal {
+    let before = room.claims.length;
+    refresh(room, ctx);
+    return room.claims.length < before ? null : "";
   }
 
   function join(room: Room, ctx: Context, name: string): Refusal {
@@ -212,6 +242,7 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
     resetVotes(room);
     room.ended = null;
     room.moves = [];
+    room.claims = [];
     room.shuffles = 0;
     room.phase = "countdown";
     room.startAt = ctx.now + COUNTDOWN_MS;
@@ -238,12 +269,36 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
     if (!dict.words.has(word)) return `${word.toUpperCase()} isn't a word`;
     let points = score(word);
     let best = bestScore(room.board, dict, room.minLength, score);
-    let cells = tiles.map((t) => room.board.indexOf(t));
-    seat.score += points;
-    room.moves.push({ player, word, points, best, cells });
-    ({ board: room.board, bag: room.bag } = removeTiles(room.board, ids, room.bag));
-    resetVotes(room);
-    settle(room);
+    let mine: Claim = {
+      id: room.nextId++,
+      player,
+      word,
+      points,
+      best,
+      tied: [],
+      beaten: [],
+      tiles: ids,
+      due: ctx.now + CLASH_MS,
+    };
+    let rivals = room.claims.filter((c) => c.tiles.some((id) => ids.includes(id)));
+    if (rivals.some((c) => c.player == player || c.tied.includes(player))) {
+      return "You already have those letters";
+    }
+    let same = rivals.find((c) => c.word == word);
+    let better = rivals.find((c) => c.points >= points);
+    if (same) {
+      same.tied.push(player);
+    } else if (better) {
+      better.beaten.push({ player, word });
+    } else {
+      for (let c of rivals) {
+        for (let p of [c.player, ...c.tied]) mine.beaten.push({ player: p, word: c.word });
+        mine.beaten.push(...c.beaten);
+        // Stealing doesn't restart the clock, or a chain could go on and on
+        mine.due = Math.min(mine.due, c.due);
+      }
+      room.claims = room.claims.filter((c) => !rivals.includes(c)).concat(mine);
+    }
     return null;
   }
 
@@ -259,6 +314,8 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
     if (!seat || seat.waiting || room.phase != "playing") return null;
     Object.assign(seat, ballot);
     let voters = inRound(room).filter((s) => ctx.here.has(s.token));
+    // The board is about to change, which clears the votes anyway
+    if (room.claims.length) return null;
     if (voters.every((s) => s.stuck)) {
       end(room, "stuck");
       return null;
@@ -285,5 +342,5 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
     return null;
   }
 
-  return { join, start, claim, vote, setRules };
+  return { join, start, claim, tick, vote, setRules };
 }

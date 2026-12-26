@@ -33,7 +33,15 @@ export type Move = {
   word: string;
   points: number;
   best: number; // the most anyone could have scored on that board
-  cells: number[]; // where the word was, before its letters fell away
+  tied: number[]; // others who had the same word, so nobody scored
+  beaten: Attempt[]; // words that lost these letters to this one
+};
+export type Attempt = { player: number; word: string };
+/* A word someone has made but not yet been given: a better one can take it */
+export type Claim = Move & {
+  id: number;
+  tiles: number[];
+  due: number; // when it's settled
 };
 export type Ending = "words" | "stuck";
 export type Phase = "lobby" | "countdown" | "playing" | "over";
@@ -48,6 +56,7 @@ export type GameState = {
   // Anyone waiting comes after everyone in the round
   players: Player[];
   moves: Move[];
+  claims: Claim[]; // never share a letter
   shuffles: number;
   agreed: boolean; // whether the last shuffle was voted for
 };

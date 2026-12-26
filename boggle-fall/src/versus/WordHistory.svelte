@@ -13,12 +13,22 @@
     <li style:--player="var(--p{move.player})" in:fly={{ y: -20, duration: 300 }}>
       <span
         class="rated"
+        class:tied={move.tied.length}
         style:--share="{(100 * move.points) / move.best}%"
         title="{Math.round((100 * move.points) / move.best)}% of the best word's score"
         >{move.word}</span
       >
-      {#if players}<small>{players[move.player]?.name}</small>{/if}
-      <span class="score"><WordScore word={move.word} /></span>
+      {#if players}
+        <small>
+          {[move.player, ...move.tied].map((p) => players?.[p]?.name).join(" = ")}
+          {#if move.beaten.length}
+            beat {[...new Set(move.beaten.map((b) => b.word))].join(", ")}
+          {/if}
+        </small>
+      {/if}
+      <span class="score">
+        {#if move.tied.length}<b>0</b>{:else}<WordScore word={move.word} />{/if}
+      </span>
     </li>
   {/each}
 </ul>
@@ -33,6 +43,8 @@
     background: linear-gradient(var(--player), var(--player)) 0 100% / var(--share) 3px no-repeat,
       linear-gradient(#ddd, #ddd) 0 100% / 100% 3px no-repeat;
   }
+  .tied { text-decoration: line-through; }
+  .score b { display: block; width: 28px; text-align: center; }
   small { color: var(--player); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* The bonus sits just outside the score's circle, so leave it room */
   .score { margin-left: auto; padding-right: 48px; }

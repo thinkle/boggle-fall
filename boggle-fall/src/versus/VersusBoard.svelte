@@ -4,7 +4,7 @@
   import LetterBlock from "../lib/LetterBlock.svelte";
   import { praise } from "../scoring";
   import WordScore from "../WordScore.svelte";
-  import { claim, rejection, setTracing } from "./connection";
+  import { claim as submitClaim, rejection, setTracing } from "./connection";
   import { dictionary } from "./dictionary";
   import {
     findPath,
@@ -12,7 +12,9 @@
     sizeOf,
     toWord,
     touching,
+    type Claim,
     type GameState,
+    type Move,
   } from "./rules";
 
   export let state: GameState;
@@ -21,7 +23,6 @@
 
   const NOTICE_MS = 1800;
   const SWEEP_MS = 400;
-  const SWEEP_HOLD_MS = 250;
 
   let grid: HTMLDivElement;
   let path: number[] = [];
@@ -30,12 +31,8 @@
   let noticeShare = 0; // how close that word came to the best one
   let noticeTimer: ReturnType<typeof setTimeout>;
 
-  // What's on screen. Trails `state` briefly while their word sweeps across.
-  let board = state.board;
-  let sweep: number[] = [];
-  let sweepSeat = 0;
-  let sweepTimer: ReturnType<typeof setTimeout>;
-  $: onState(state); // first, so everything below sees the new board
+  $: board = state.board;
+  $: onState(state);
   $: size = sizeOf(board);
   $: minLength = state.minLength;
   $: word = toWord(resolvePath(board, path) ?? []);
@@ -50,7 +47,6 @@
   }
   onDestroy(() => {
     clearTimeout(noticeTimer);
-    clearTimeout(sweepTimer);
     if (path.length) setTracing(false);
   });
 
@@ -68,43 +64,29 @@
   /* The board changed under us: announce it, and drop a path that broke */
   let seenMoves = state.moves.length;
   let seenShuffles = state.shuffles;
-  let latest = state;
-  function showLatest() {
-    clearTimeout(sweepTimer);
-    sweep = [];
-    board = latest.board;
-    if (path.length && !resolvePath(board, path)) clear();
-  }
   function onState(s: GameState) {
-    let theirMove = false;
+    let broken = path.length > 0 && !resolvePath(s.board, path);
     if (s.moves.length > seenMoves) {
       let move = s.moves[s.moves.length - 1];
-      let broken = path.length > 0 && !resolvePath(s.board, path);
       let sniped = broken && move.player != seat ? "Sniped! " : "";
       say(
-        `${sniped}${move.word.toUpperCase()} +${move.points} ${praise(move.points, move.best)}`,
-        move.player,
+        sniped + describe(move),
+        move.tied.length ? null : move.player,
         move.points / move.best
       );
-      theirMove = move.player != seat;
-      showLatest(); // finish any earlier sweep before starting this one
-      if (theirMove) {
-        sweep = move.cells;
-        sweepSeat = move.player;
-      }
     }
     if (s.shuffles > seenShuffles) {
       say(s.agreed ? "Shuffled!" : "No words left. Shuffled!");
     }
     seenMoves = s.moves.length;
     seenShuffles = s.shuffles;
-    latest = s;
-    if (path.length && !resolvePath(s.board, path)) clear();
-    if (theirMove) {
-      sweepTimer = setTimeout(showLatest, SWEEP_MS + SWEEP_HOLD_MS);
-    } else if (!sweep.length) {
-      showLatest();
-    }
+    if (broken) clear();
+  }
+  function describe({ word, points, best, tied, beaten }: Move) {
+    let made = word.toUpperCase();
+    if (tied.length) return `Same word! Nobody gets ${made}`;
+    if (beaten.length) return `${made} +${points} beats ${beaten[0].word.toUpperCase()}!`;
+    return `${made} +${points} ${praise(points, best)}`;
   }
 
   // Ignore a rejection left over from before this board appeared
@@ -119,7 +101,7 @@
     } else if (!dictionary.words.has(attempt)) {
       say(`${attempt.toUpperCase()} isn't a word`);
     } else {
-      claim(path);
+      submitClaim(path);
     }
     clear();
   }
@@ -198,6 +180,13 @@
     }
   }
 
+  // In a tie nobody's color wins
+  const claimColor = (c: Claim) => (c.tied.length ? "#777" : `var(--p${c.player})`);
+  // Your own word is already drawn, so only other people's sweep in
+  const sweepDelay = (c: Claim, id: number) =>
+    c.player == seat ? "0ms" : `${(c.tiles.indexOf(id) / c.tiles.length) * SWEEP_MS}ms`;
+  $: cellsOf = (ids: number[]) => ids.map((id) => board.findIndex((t) => t?.id == id));
+
   function line(cells: number[]) {
     return cells
       .map((i) => `${(i % size) + 0.5},${Math.floor(i / size) + 0.5}`)
@@ -242,13 +231,13 @@
   style:--size={size}
   bind:this={grid}
   style:--mine="var(--p{seat})"
-  style:--theirs="var(--p{sweepSeat})"
   on:pointerdown={down}
   on:pointermove={move}
   on:pointerup={up}
   on:pointercancel={clear}
 >
   {#each board.map((tile, i) => ({ tile, i })).filter((c) => c.tile) as { tile, i } (tile?.id)}
+    {@const claim = state.claims.find((c) => c.tiles.includes(tile?.id ?? -1))}
     <div
       class="cell"
       style:left="{((i % size) * 100) / size}%"
@@ -259,25 +248,27 @@
       <div
         class="ring"
         class:mine={path.includes(tile?.id ?? -1)}
-        class:theirs={sweep.includes(i)}
-        style:animation-delay="{(sweep.indexOf(i) / sweep.length) * SWEEP_MS}ms"
+        class:claimed={claim}
+        style:--claimer={claim && claimColor(claim)}
+        style:animation-delay={claim && sweepDelay(claim, tile?.id ?? -1)}
       >
         <LetterBlock letter={tile?.letter ?? ""} selected={false} />
       </div>
     </div>
   {/each}
   <svg viewBox="0 0 {size} {size}" aria-hidden="true">
-    {#if sweep.length}
+    {#each state.claims as claim (claim.id)}
       <polyline
-        class="their-line"
+        class="claim-line"
         pathLength="1"
-        points={line(sweep)}
-        style:animation-duration="{SWEEP_MS}ms"
+        points={line(cellsOf(claim.tiles))}
+        style:--claimer={claimColor(claim)}
+        style:animation-duration="{claim.player == seat ? 0 : SWEEP_MS}ms"
       />
-    {/if}
+    {/each}
     <polyline
       class="my-line"
-      points={line(path.map((id) => board.findIndex((t) => t?.id == id)))}
+      points={line(cellsOf(path))}
     />
   </svg>
 </div>
@@ -329,9 +320,9 @@
   }
   .ring { border-radius: calc(var(--cell) * 0.14); }
   .ring :global(.letter-score) { font-size: calc(var(--cell) * 0.17); right: 7%; bottom: 7%; }
-  .theirs { animation: ring 80ms both; }
+  .claimed { animation: ring 80ms both; }
   @keyframes ring {
-    to { box-shadow: 0 0 0 4px var(--theirs); }
+    to { box-shadow: 0 0 0 4px var(--claimer); }
   }
   .mine { box-shadow: 0 0 0 4px var(--mine); }
   svg { position: absolute; inset: 0; pointer-events: none; }
@@ -343,7 +334,7 @@
     opacity: 0.45;
   }
   .my-line { stroke: var(--mine); }
-  .their-line { stroke: var(--theirs); stroke-dasharray: 1; animation: sweep linear both; }
+  .claim-line { stroke: var(--claimer); stroke-dasharray: 1; animation: sweep linear both; }
   @keyframes sweep {
     from { stroke-dashoffset: 1; }
     to { stroke-dashoffset: 0; }
@@ -352,6 +343,6 @@
   .take:disabled { visibility: hidden; }
   @media (prefers-reduced-motion: reduce) {
     .cell { transition: none; }
-    .their-line { animation: none; }
+    .claim-line { animation: none; }
   }
 </style>
