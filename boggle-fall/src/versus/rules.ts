@@ -3,6 +3,8 @@
 
 export const SIZE = 5;
 export const MAX_PLAYERS = 4;
+export const WORD_LENGTHS = [3, 4, 5]; // choices for the shortest word allowed
+export const DEFAULT_LENGTH = 4;
 
 /* Bigger tables get more letters, so rounds last about as long */
 export function tilesFor(playerCount: number) {
@@ -14,9 +16,9 @@ export type Board = (Tile | null)[];
 
 export type Player = {
   name: string;
-  minLength: number;
   score: number;
   stuck: boolean;
+  shuffle: boolean; // has asked for a shuffle
   connected: boolean;
   waiting: boolean; // not in this round: in the lobby, or arrived late
 };
@@ -27,16 +29,20 @@ export type Move = {
   best: number; // the most anyone could have scored on that board
   cells: number[]; // where the word was, before its letters fell away
 };
+export type Ending = "words" | "stuck";
 export type Phase = "lobby" | "countdown" | "playing" | "over";
 
 export type GameState = {
   phase: Phase;
+  ended: Ending | null; // why the last round finished
+  minLength: number;
   board: Board;
   bagCount: number;
   // Anyone waiting comes after everyone in the round
   players: Player[];
   moves: Move[];
   shuffles: number;
+  agreed: boolean; // whether the last shuffle was voted for
 };
 
 export type Dictionary = { words: Set<string>; prefixes: Set<string> };

@@ -5,8 +5,10 @@
    reason when the answer is no. */
 import { letterbank } from "../letterbank";
 import {
+  DEFAULT_LENGTH,
   MAX_PLAYERS,
   SIZE,
+  WORD_LENGTHS,
   bestScore,
   findAnyWord,
   removeTiles,
@@ -15,6 +17,7 @@ import {
   toWord,
   type Board,
   type Dictionary,
+  type Ending,
   type GameState,
   type Move,
   type Phase,
@@ -27,13 +30,15 @@ const MAX_NAME = 14;
 export type Seat = {
   token: string;
   name: string;
-  minLength: number;
   score: number;
   stuck: boolean;
+  shuffle: boolean;
   waiting: boolean;
 };
 export type Room = {
   phase: Phase;
+  ended: Ending | null;
+  minLength: number;
   startAt: number; // when the countdown ends
   updated: number;
   nextId: number;
@@ -42,6 +47,7 @@ export type Room = {
   seats: Seat[];
   moves: Move[];
   shuffles: number;
+  agreed: boolean;
 };
 export type Context = {
   token: string; // who's asking
@@ -53,6 +59,8 @@ type Refusal = string | null;
 export function newRoom(now: number): Room {
   return {
     phase: "lobby",
+    ended: null,
+    minLength: DEFAULT_LENGTH,
     startAt: 0,
     updated: now,
     nextId: 1,
@@ -61,6 +69,7 @@ export function newRoom(now: number): Room {
     seats: [],
     moves: [],
     shuffles: 0,
+    agreed: false,
   };
 }
 
@@ -78,6 +87,8 @@ export function view(room: Room, { token, here, now }: Context) {
   let phase = phaseAt(room, now);
   let state: GameState = {
     phase,
+    ended: room.ended,
+    minLength: room.minLength,
     // Don't let anyone read the board early
     board: phase == "countdown" ? room.board.map(() => null) : room.board,
     bagCount: room.bag.length,
@@ -87,6 +98,7 @@ export function view(room: Room, { token, here, now }: Context) {
     })),
     moves: room.moves,
     shuffles: room.shuffles,
+    agreed: room.agreed,
   };
   let seat = seats.findIndex((s) => s.token == token);
   return { state, you: seat < 0 ? null : seat, tokens: seats.map((s) => s.token) };
@@ -105,10 +117,35 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
   const letters = letterbank.toLowerCase().replace(/[^a-z]/g, "");
   const inRound = (room: Room) => room.seats.filter((s) => !s.waiting);
 
-  /* The easiest rule at the table decides whether the board is playable */
   function playable(room: Room, board: Board) {
-    let min = Math.min(...inRound(room).map((s) => s.minLength));
-    return !!findAnyWord(board, dict, min);
+    return !!findAnyWord(board, dict, room.minLength);
+  }
+
+  /* A new board means a new look: forget who was stuck or wanted a shuffle */
+  function resetVotes(room: Room) {
+    for (let s of room.seats) s.stuck = s.shuffle = false;
+  }
+
+  /* Swap letters around, and with the bag while it lasts. The gaps stay put.
+     False if no arrangement with a word in it turned up. */
+  function stir(room: Room, agreed: boolean) {
+    for (let i = 0; i < 50; i++) {
+      let pool = shuffle([...room.board.filter((t): t is Tile => !!t), ...room.bag]);
+      let board = room.board.map((t) => t && (pool.pop() as Tile));
+      if (!playable(room, board)) continue;
+      room.board = board;
+      room.bag = pool;
+      room.shuffles++;
+      room.agreed = agreed;
+      resetVotes(room);
+      return true;
+    }
+    return false;
+  }
+
+  function end(room: Room, why: Ending) {
+    room.phase = "over";
+    room.ended = why;
   }
 
   /* Bring a room up to date before acting on it */
@@ -123,22 +160,10 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
   /* No words left? Stir the board while the bag lasts, otherwise it's over. */
   function settle(room: Room) {
     if (playable(room, room.board)) return;
-    if (room.bag.length) {
-      for (let i = 0; i < 50; i++) {
-        let mixed = shuffle([...(room.board as Tile[]), ...room.bag]);
-        let board = mixed.slice(0, SIZE * SIZE);
-        if (playable(room, board)) {
-          room.board = board;
-          room.bag = mixed.slice(SIZE * SIZE);
-          room.shuffles++;
-          return;
-        }
-      }
-    }
-    room.phase = "over";
+    if (!room.bag.length || !stir(room, false)) end(room, "words");
   }
 
-  function join(room: Room, ctx: Context, name: string, minLength: number): Refusal {
+  function join(room: Room, ctx: Context, name: string): Refusal {
     refresh(room, ctx);
     let old = room.seats.find((s) => s.token == ctx.token);
     if (!old && room.seats.length >= MAX_PLAYERS && !midGame(room)) {
@@ -156,14 +181,13 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
     let cleanName = name.trim().slice(0, MAX_NAME) || "Player";
     if (old) {
       old.name = cleanName;
-      if (old.waiting || !midGame(room)) old.minLength = minLength;
     } else {
       room.seats.push({
         token: ctx.token,
         name: cleanName,
-        minLength,
         score: 0,
         stuck: false,
+        shuffle: false,
         waiting: true,
       });
     }
@@ -177,10 +201,11 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
     if (seats.length < 2) return "You need at least two players";
     for (let s of seats) {
       s.score = 0;
-      s.stuck = false;
       s.waiting = false;
     }
     room.seats = seats;
+    resetVotes(room);
+    room.ended = null;
     room.moves = [];
     room.shuffles = 0;
     room.phase = "countdown";
@@ -204,30 +229,46 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
     let tiles = resolvePath(room.board, ids);
     if (!tiles || room.phase != "playing") return "Too late!";
     let word = toWord(tiles);
-    if (word.length < seat.minLength) return `You need ${seat.minLength}+ letters`;
+    if (word.length < room.minLength) return `You need ${room.minLength}+ letters`;
     if (!dict.words.has(word)) return `${word.toUpperCase()} isn't a word`;
     let points = score(word);
-    let best = bestScore(room.board, dict, seat.minLength, score);
+    let best = bestScore(room.board, dict, room.minLength, score);
     let cells = tiles.map((t) => room.board.indexOf(t));
     seat.score += points;
     room.moves.push({ player, word, points, best, cells });
     ({ board: room.board, bag: room.bag } = removeTiles(room.board, ids, room.bag));
-    // New letters: anyone who had given up gets another look
-    for (let s of room.seats) s.stuck = false;
+    resetVotes(room);
     settle(room);
     return null;
   }
 
-  function setStuck(room: Room, ctx: Context, stuck: boolean): Refusal {
+  /* Say you're stuck, or that you'd like a shuffle. Anyone who's dropped out
+     goes along with the rest. */
+  function vote(
+    room: Room,
+    ctx: Context,
+    ballot: Partial<Pick<Seat, "stuck" | "shuffle">>
+  ): Refusal {
     refresh(room, ctx);
     let seat = room.seats.find((s) => s.token == ctx.token);
     if (!seat || seat.waiting || room.phase != "playing") return null;
-    seat.stuck = stuck;
-    if (inRound(room).every((s) => s.stuck || !ctx.here.has(s.token))) {
-      room.phase = "over";
+    Object.assign(seat, ballot);
+    let voters = inRound(room).filter((s) => ctx.here.has(s.token));
+    if (voters.every((s) => s.stuck)) {
+      end(room, "stuck");
+    } else if (voters.every((s) => s.shuffle || s.stuck)) {
+      // Being stuck counts as a yes: a new board can only help
+      if (!stir(room, true)) resetVotes(room);
     }
     return null;
   }
 
-  return { join, start, claim, setStuck };
+  /* One rule for everyone, changed only between rounds */
+  function setMinLength(room: Room, ctx: Context, length: number): Refusal {
+    refresh(room, ctx);
+    if (!midGame(room) && WORD_LENGTHS.includes(length)) room.minLength = length;
+    return null;
+  }
+
+  return { join, start, claim, vote, setMinLength };
 }

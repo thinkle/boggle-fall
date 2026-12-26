@@ -9,18 +9,19 @@
     newGame,
     online,
     rejection,
+    setMinLength,
+    setShuffle,
     setStuck,
     start,
     tracing,
     you,
   } from "./connection";
   import { parseCode } from "./codes";
-  import { MAX_PLAYERS } from "./rules";
+  import { MAX_PLAYERS, WORD_LENGTHS, type GameState } from "./rules";
   import VersusBoard from "./VersusBoard.svelte";
   import WordHistory from "./WordHistory.svelte";
 
   let name = localStorage.getItem("versus-name") || "";
-  let minLength = Number(localStorage.getItem("versus-min")) || 3;
 
   onMount(connect);
 
@@ -57,9 +58,23 @@
 
   function submitJoin() {
     localStorage.setItem("versus-name", name);
-    localStorage.setItem("versus-min", String(minLength));
-    join(name, minLength);
+    join(name);
   }
+
+  // Leave the final board up long enough to see the last word and why it ended
+  const ENDING_MS = 3000;
+  let ending = false;
+  let endingTimer: ReturnType<typeof setTimeout>;
+  let lastPhase: string | undefined;
+  function noticeEnding(state: GameState | null) {
+    let phase = state?.phase;
+    if (phase == lastPhase) return;
+    clearTimeout(endingTimer);
+    ending = lastPhase == "playing" && phase == "over";
+    if (ending) endingTimer = setTimeout(() => (ending = false), ENDING_MS);
+    lastPhase = phase;
+  }
+  $: noticeEnding($game); // first, so everything below sees `ending`
 
   $: players = $game?.players ?? [];
   $: me = $you === null ? null : players[$you];
@@ -72,7 +87,8 @@
   $: ranked = [...inRound].sort((a, b) => b.player.score - a.player.score);
   $: arriving = seated.filter((s) => s.player.waiting);
   $: enough = players.filter((p) => p.connected).length > 1;
-  $: inPlay = $game?.phase == "playing" || $game?.phase == "countdown";
+  $: inPlay = $game?.phase == "playing" || $game?.phase == "countdown" || ending;
+  $: someoneWantsShuffle = players.some((p) => p.shuffle);
   $: winners = ranked.filter((s) => s.player.score == ranked[0].player.score);
   $: result =
     winners.length != 1
@@ -131,15 +147,6 @@
     <form on:submit|preventDefault={submitJoin}>
       <label for="name">Your name</label>
       <input id="name" bind:value={name} maxlength="14" autocomplete="off" required />
-      <fieldset>
-        <legend>Shortest word you can play</legend>
-        {#each [3, 4, 5] as n}
-          <label class="choice" class:chosen={minLength == n}>
-            <input type="radio" name="min" bind:group={minLength} value={n} />
-            {n} letters
-          </label>
-        {/each}
-      </fieldset>
       <button disabled={!$online}>Join</button>
       {#if $rejection}<p role="alert">{$rejection.reason}</p>{/if}
     </form>
@@ -148,13 +155,15 @@
     <header>
       {#each scoreboard as { player, seat } (seat)}
         <div class="player p{seat}">
-          <span class="name">{player.name} <small>{player.minLength}+</small></span>
+          <span class="name">{player.name}</span>
           <strong>{player.score}</strong>
           <span class="status">
             {#if !player.connected}
               offline
             {:else if player.stuck}
               stuck
+            {:else if player.shuffle}
+              shuffle?
             {:else if $tracing[seat]}
               <span class="dots" role="img" aria-label="{player.name} is making a word"
                 ><i /><i /><i /></span
@@ -164,23 +173,36 @@
         </div>
       {/each}
     </header>
-    <p><strong>{$game.bagCount}</strong> left to fall</p>
+    <p><strong>{$game.bagCount}</strong> left to fall · {$game.minLength}+ letter words</p>
     {#if $game.phase == "countdown"}
       <div class="count" aria-live="assertive">{count}</div>
     {:else}
-      <VersusBoard state={$game} seat={$you ?? 0} watching={me.waiting} />
-      {#if !me.waiting}
-        <button
-          class="quiet"
-          aria-pressed={me.stuck}
-          on:click={() => setStuck(!me?.stuck)}
-        >
-          {me.stuck ? "Keep looking" : "I'm stuck"}
-        </button>
+      <VersusBoard state={$game} seat={$you ?? 0} watching={me.waiting || ending} />
+      {#if ending}
+        <p class="ended" role="status">
+          {$game.ended == "words" ? "No words left!" : "Everyone's stuck!"}
+        </p>
+      {:else if !me.waiting}
+        <div class="votes">
+          <button
+            class="quiet"
+            aria-pressed={me.shuffle}
+            on:click={() => setShuffle(!me?.shuffle)}
+          >
+            {me.shuffle ? "Don't shuffle" : someoneWantsShuffle ? "Agree to shuffle" : "Shuffle?"}
+          </button>
+          <button
+            class="quiet"
+            aria-pressed={me.stuck}
+            on:click={() => setStuck(!me?.stuck)}
+          >
+            {me.stuck ? "Keep looking" : "I'm stuck"}
+          </button>
+        </div>
       {/if}
     {/if}
     {#if me.waiting}<p>You're watching. You'll be in the next round.</p>{/if}
-    {#if $game.phase == "playing"}
+    {#if $game.phase != "countdown"}
       <WordHistory moves={[...$game.moves].reverse()} {players} />
     {/if}
   {:else}
@@ -209,7 +231,6 @@
         {#each seated as { player, seat } (seat)}
           <section class="p{seat}">
             <h2>{player.name}</h2>
-            <span>{player.minLength}+ letter words</span>
           </section>
         {/each}
       </div>
@@ -217,6 +238,20 @@
         Everyone shares one board. The first to finish a word takes its letters.
       </p>
     {/if}
+    <fieldset>
+      <legend>Shortest word allowed</legend>
+      {#each WORD_LENGTHS as n}
+        <label class="choice" class:chosen={$game.minLength == n}>
+          <input
+            type="radio"
+            name="min"
+            checked={$game.minLength == n}
+            on:change={() => setMinLength(n)}
+          />
+          {n} letters
+        </label>
+      {/each}
+    </fieldset>
     <button disabled={!enough} on:click={() => start()}>
       {$game.phase == "over" ? "Play again" : "Start"}
     </button>
@@ -262,8 +297,10 @@
   .big-code { font-size: 5rem; line-height: 1; margin: 0; }
   .link { background: none; border: none; text-decoration: underline; font-size: 1rem; }
   #name { font: inherit; font-size: 1.25rem; padding: 12px; border: 1px solid; border-radius: 8px; }
-  fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 8px; }
-  legend { margin-bottom: 8px; }
+  fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 8px; width: min(100%, 340px); }
+  legend { margin: 0 auto 8px; }
+  .votes { display: flex; gap: 8px; }
+  .ended { font-size: 1.75rem; font-weight: bold; }
   .choice { flex: 1; text-align: center; padding: 14px 4px; border: 1px solid; border-radius: 8px; }
   .choice input { position: absolute; opacity: 0; }
   .choice.chosen { background: var(--off-black); color: white; }

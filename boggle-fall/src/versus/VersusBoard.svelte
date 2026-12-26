@@ -36,7 +36,7 @@
   let sweepSeat = 0;
   let sweepTimer: ReturnType<typeof setTimeout>;
   $: onState(state); // first, so everything below sees the new board
-  $: minLength = state.players[seat]?.minLength ?? 3;
+  $: minLength = state.minLength;
   $: word = toWord(resolvePath(board, path) ?? []);
   $: ready = word.length >= minLength && dictionary.words.has(word);
 
@@ -92,7 +92,9 @@
         sweepSeat = move.player;
       }
     }
-    if (s.shuffles > seenShuffles) say("No words left. Shuffled!");
+    if (s.shuffles > seenShuffles) {
+      say(s.agreed ? "Shuffled!" : "No words left. Shuffled!");
+    }
     seenMoves = s.moves.length;
     seenShuffles = s.shuffles;
     latest = s;
@@ -109,6 +111,7 @@
   $: if ($rejection && $rejection != staleRejection) say($rejection.reason);
 
   function submit() {
+    if (watching) return clear(); // the round ended mid-drag
     let attempt = toWord(resolvePath(board, path) ?? []);
     if (attempt.length < minLength) {
       say(`You need ${minLength}+ letters`);
@@ -318,7 +321,7 @@
     height: 20%;
     display: grid;
     place-content: center;
-    transition: top 350ms cubic-bezier(0.5, 0, 0.75, 1);
+    transition: top 350ms cubic-bezier(0.5, 0, 0.75, 1), left 350ms;
   }
   .ring { border-radius: 10px; }
   .theirs { animation: ring 80ms both; }

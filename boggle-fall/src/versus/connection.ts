@@ -18,7 +18,7 @@ import { ALL_CODES, parseCode } from "./codes";
 import { dictionary, score } from "./dictionary";
 import { isRude } from "./names";
 import { createReferee, newRoom, view, type Context, type Room } from "./room";
-import type { GameState } from "./rules";
+import { DEFAULT_LENGTH, type GameState } from "./rules";
 
 const app = initializeApp({
   // Not secrets: these only say which project to talk to
@@ -59,7 +59,7 @@ const now = () => Date.now() + clockOffset;
 
 let connected = false;
 let current: string | null = null; // the open game's code
-let joined: { name: string; minLength: number } | null = null;
+let joined: { name: string } | null = null;
 let room: Room | null = null;
 let here = new Set<string>();
 let tracingTokens: Record<string, boolean> = {};
@@ -87,6 +87,13 @@ function show() {
   }
 }
 
+/* Games saved before word length was shared don't have one */
+function readRoom(saved: string): Room {
+  let read: Room = JSON.parse(saved);
+  read.minLength ??= DEFAULT_LENGTH;
+  return read;
+}
+
 /* Apply a change to the game, retrying on fresh data if someone beat us to it */
 async function act(change: (room: Room) => string | null) {
   let refused: string | null = null;
@@ -95,7 +102,7 @@ async function act(change: (room: Room) => string | null) {
     (saved: string | null) => {
       refused = null;
       if (saved === null) return null; // not loaded yet: Firebase will retry
-      let next: Room = JSON.parse(saved);
+      let next = readRoom(saved);
       refused = change(next);
       return refused ? undefined : JSON.stringify(next);
     },
@@ -111,11 +118,11 @@ function markPresent(where: DatabaseReference) {
 
 async function takeSeat() {
   if (!joined || !current) return;
-  let { name, minLength } = joined;
+  let { name } = joined;
   onDisconnect(at(`tracing/${token}`)).remove();
   await markPresent(at(`here/${token}`));
   here = new Set(here).add(token);
-  await act((r) => referee.join(r, context(), name, minLength));
+  await act((r) => referee.join(r, context(), name));
 }
 
 onValue(ref(db, ".info/connected"), (s) => {
@@ -167,7 +174,7 @@ export function openGame(wanted: string) {
         reject(`There's no game called ${wanted}`);
         return;
       }
-      room = JSON.parse(s.val());
+      room = readRoom(s.val());
       show();
     }),
   ];
@@ -203,10 +210,10 @@ export async function newGame() {
   reject("Every game code is in use. Try again in a while.");
 }
 
-export function join(name: string, minLength: number) {
+export function join(name: string) {
   if (isRude(name)) return reject("Please pick a different name");
   rejection.set(null);
-  joined = { name, minLength };
+  joined = { name };
   sessionStorage.setItem("versus-join", JSON.stringify({ ...joined, code: current }));
   takeSeat();
 }
@@ -215,7 +222,11 @@ export const start = () => act((r) => referee.start(r, context()));
 export const claim = (ids: number[]) =>
   act((r) => referee.claim(r, context(), ids));
 export const setStuck = (stuck: boolean) =>
-  act((r) => referee.setStuck(r, context(), stuck));
+  act((r) => referee.vote(r, context(), { stuck }));
+export const setShuffle = (shuffle: boolean) =>
+  act((r) => referee.vote(r, context(), { shuffle }));
+export const setMinLength = (length: number) =>
+  act((r) => referee.setMinLength(r, context(), length));
 
 /* Say that we're onto something, never which letters */
 export function setTracing(active: boolean) {
