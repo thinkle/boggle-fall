@@ -22,7 +22,6 @@
     round,
   } from "./stores";
   import HintTree2D from "./HintTree2D.svelte";
-  import GameHistory from "./GameHistory.svelte";
 
   function saveGame() {
     $gameHistory = [
@@ -42,7 +41,6 @@
   $: if ($gameOver) saveGame();
 </script>
 
-<GameHistory />
 <div class="wrap">
   <TitleBar score={$score} />
   <div class="center" on:click|stopPropagation>

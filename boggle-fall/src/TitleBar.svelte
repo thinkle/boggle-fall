@@ -12,6 +12,7 @@
     hintModes,
     hintMode,
   } from "./stores";
+  import GameHistory from "./GameHistory.svelte";
   import Hints from "./Hints.svelte";
   import { shorten } from "./util";
   export let score: number;
@@ -104,6 +105,7 @@
       you've selected highlighted in the bouquet.
     </p>
     <button on:click={() => (info = false)}>Got it!</button>
+    <GameHistory />
   </div>
 {/if}
 

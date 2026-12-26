@@ -1,4 +1,5 @@
 <script lang="ts">
+  import GameHistory from "./GameHistory.svelte";
   import WordTree from "./WordTree.svelte";
 
   import {
@@ -50,6 +51,7 @@
   {#if $bestGame}<h2>Your high score is {$bestGame.score}</h2>{/if}
   <button on:click={newGame}>New Game</button>
   <button on:click={replayGame}>Replay</button>
+  <GameHistory />
   {#if $words.length > 2}
     <WordTree min={1} max={$words.length} {scores} {bestScore}></WordTree>
   {/if}

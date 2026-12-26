@@ -1,70 +1,109 @@
 <script lang="ts">
+  import { fade } from "svelte/transition";
   import { getDateFromSeed } from "./pseudorandom";
-  import { gameHistory, MODES } from "./stores";
+  import { gameHistory, mode, MODES } from "./stores";
   import type { GameHistory } from "./stores";
+
+  const SHOWN = 10; // per mode
 
   let gamesByMode: { [key: string]: GameHistory[] } = {};
   $: {
     gamesByMode = {};
     for (let g of $gameHistory) {
-      if (!gamesByMode[g.mode]) {
-        gamesByMode[g.mode] = [];
-      }
-      gamesByMode[g.mode].push(g);
+      if (g.score) (gamesByMode[g.mode] ||= []).push(g);
     }
-    for (let mode in gamesByMode) {
-      let gameList = gamesByMode[mode];
-      gameList.sort((a, b) => b.score - a.score);
+    for (let games of Object.values(gamesByMode)) {
+      games.sort((a, b) => b.score - a.score);
     }
   }
-  // Modes we used to have come last, so nobody loses their old scores
-  $: modes = [
-    ...MODES.filter((m) => gamesByMode[m]),
-    ...Object.keys(gamesByMode).filter((m) => !MODES.includes(m)),
-  ];
-  let showMode = false;
+  // The mode you're playing, then the rest. Modes we used to have come last,
+  // so nobody loses their old scores.
+  $: modes = [...new Set([$mode, ...MODES, ...Object.keys(gamesByMode)])].filter(
+    (m) => gamesByMode[m]
+  );
+
+  function describeDate(game: GameHistory) {
+    let daily = game.seedMode == "daily" && game.seed;
+    let date = daily ? getDateFromSeed(game.seed as number) : new Date(game.date);
+    let text = date.toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+    return daily ? `${text}, daily board` : text;
+  }
+
+  let open = false;
 </script>
 
-<div class="high-scores">
-  <button on:click={() => (showMode = !showMode)}>HS</button>
-  {#if showMode}
-    {#each modes as mode}
-      <div class="col">
-        <h2>{mode}</h2>
-        <ol>
-          {#each gamesByMode[mode] as game}
-            <li class="game">
-              {game.score}
-              {#if game.seedMode == "daily" && game.seed}
-                {getDateFromSeed(game.seed).toLocaleDateString()}
-              {:else if game.seedMode == "random"}
-                (seed was {game.seed})
-              {/if}
-            </li>
-          {/each}
-        </ol>
-      </div>
-    {:else}
-      <p>No finished games yet.</p>
-    {/each}
-  {/if}
-</div>
+<svelte:window on:keydown={(e) => e.key == "Escape" && (open = false)} />
+
+<button class="link" on:click={() => (open = true)}>High scores</button>
+{#if open}
+  <div class="panel" role="dialog" aria-label="High scores" transition:fade={{ duration: 150 }}>
+    <h2>High scores</h2>
+    <div class="modes">
+      {#each modes as m}
+        <section>
+          <h3>{m}</h3>
+          <ol>
+            {#each gamesByMode[m].slice(0, SHOWN) as game}
+              <li><b>{game.score}</b> <span>{describeDate(game)}</span></li>
+            {/each}
+          </ol>
+        </section>
+      {:else}
+        <p>Finish a game and your score will show up here.</p>
+      {/each}
+    </div>
+    <button class="close" on:click={() => (open = false)}>Close</button>
+  </div>
+{/if}
 
 <style>
-  .high-scores {
-    position: fixed;
-    top: 5dvh;
-    left: 5vw;
-    max-height: 90dvh;
-    max-width: 90vw;
-    overflow: auto;
-    display: flex;
-    gap: 16px;
-    align-items: start;
-    z-index: 10;
-    background: Canvas;
-  }
-  .col {
+  .link {
     display: block;
+    margin: 8px auto;
+    padding: 8px;
+    border: none;
+    background: none;
+    text-decoration: underline;
+  }
+  .panel {
+    position: fixed;
+    inset: 32px 0 0;
+    z-index: 100;
+    box-sizing: border-box;
+    padding: 24px;
+    overflow-y: auto;
+    background: white;
+    color: var(--off-black);
+    text-align: center;
+  }
+  h2 { margin: 0 0 16px; }
+  h3 { margin: 0 0 4px; }
+  .modes {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 24px 48px;
+  }
+  section { width: 230px; }
+  ol { list-style: none; margin: 0; padding: 0; }
+  li {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 4px 0;
+    border-bottom: 1px solid #ddd;
+  }
+  li b { font-size: 1.25rem; }
+  li span { color: #666; font-size: 0.9rem; }
+  .close {
+    margin-top: 24px;
+    padding: 8px 24px;
+    border: none;
+    background: var(--theme-color);
+    color: white;
   }
 </style>
