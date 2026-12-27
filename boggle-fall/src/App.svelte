@@ -74,6 +74,7 @@
   }
   .center {
     margin-top: 36px;
+    -webkit-tap-highlight-color: transparent;
   }
 
   main {

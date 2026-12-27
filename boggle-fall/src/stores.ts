@@ -3,12 +3,15 @@ const rowSize = 5;
 const gridLength = rowSize ** 2;
 
 export const INFINITE = "∞ Words";
+export const TIMED = "Two Minutes!";
+export const TIME_LIMIT_MS = 2 * 60 * 1000;
 const DEFAULT_MODE = "75 Letters";
 /* How many letters each mode deals in all: two, three or four boards' worth */
 export const LETTER_LIMITS: { [mode: string]: number } = {
   "50 Letters": 2 * gridLength,
   [DEFAULT_MODE]: 3 * gridLength,
   "100 Letters": 4 * gridLength,
+  [TIMED]: Infinity,
   [INFINITE]: Infinity,
 };
 export const MODES = Object.keys(LETTER_LIMITS);
@@ -154,6 +157,21 @@ export function redeal() {
   );
 }
 
+/* When the timed game ends, or 0 until its first letter is picked */
+export let clockEnds = writable(0);
+
+export function startClock(now = Date.now()) {
+  if (get(mode) == TIMED && !get(clockEnds)) clockEnds.set(now + TIME_LIMIT_MS);
+}
+
+/* How long is left. Ends the game when that's nothing. */
+export function tick(now = Date.now()) {
+  let ends = get(clockEnds);
+  if (!ends) return TIME_LIMIT_MS;
+  if (now >= ends && !get(gameOver)) gameOver.set(true);
+  return Math.max(0, ends - now);
+}
+
 /* Counts up with each new game */
 export let round = writable(0);
 
@@ -162,6 +180,7 @@ export function startGame(seed: number, seedMode: "daily" | "random") {
   words.set([]);
   selected.set([]);
   score.set(0);
+  clockEnds.set(0);
   gameOver.set(false);
   letters.set(generateInitialLetters());
   round.update((n) => n + 1);

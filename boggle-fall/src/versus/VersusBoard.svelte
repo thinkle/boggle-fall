@@ -280,6 +280,7 @@
     -webkit-user-select: none;
     -webkit-touch-callout: none;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent; /* or Android tints the whole board */
   }
   .cell {
     position: absolute;

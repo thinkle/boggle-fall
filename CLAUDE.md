@@ -14,10 +14,12 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
 - `word-fall.netlify.app` only redirects here (`boggle-fall/netlify.toml`).
 
 ## Code
-- Games are limited by letters, always a whole number of boards, never by words or time (solo also has endless).
+- Games are limited by letters, always a whole number of boards, never by words. Solo also has endless
+  and Two Minutes, where the letters never run out.
 - Solo: `src/App.svelte`, `src/stores.ts`, `src/words.ts`; scoring shared with head-to-head in `src/scoring.ts`.
 - Both modes share their controls: `src/tracer.ts` (tap or drag to pick letters) and `src/Confirm.svelte`
-  (the + and × buttons). Letting go of a drag submits in head-to-head; solo waits for the +.
+  (the + and × buttons). Letting go of a drag submits in head-to-head and Two Minutes;
+  the rest of solo waits for the +.
 - Head-to-head (`/versus`, up to 16 players) is in `src/versus/`:
   - `rules.ts`: board rules, pure.
   - `room.ts`: what can happen in a game (joining, claims, clashes, votes), pure.

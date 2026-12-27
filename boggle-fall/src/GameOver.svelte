@@ -7,7 +7,7 @@
     score,
     toLetters,
     bestGame,
-    INFINITE,
+    LETTER_LIMITS,
     mode,
     letters,
     startGame,
@@ -42,12 +42,10 @@
 
 <div>
   <h1>You scored {$score}</h1>
-  {#if $mode != INFINITE}
-    <p>
-      {$words.length} words, {leftOver || "no"} letter{leftOver == 1 ? "" : "s"} left on
-      the board
-    </p>
-  {/if}
+  <p>
+    {$words.length} word{$words.length == 1 ? "" : "s"}{#if LETTER_LIMITS[$mode] < Infinity}, {leftOver ||
+        "no"} letter{leftOver == 1 ? "" : "s"} left on the board{/if}
+  </p>
   {#if $bestGame}<h2>Your high score is {$bestGame.score}</h2>{/if}
   <button on:click={newGame}>New Game</button>
   <button on:click={replayGame}>Replay</button>

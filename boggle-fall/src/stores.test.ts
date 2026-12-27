@@ -24,7 +24,7 @@ test("someone whose mode is gone gets 75 letters", () => {
 });
 
 test("each mode deals exactly its number of letters, then leaves gaps", () => {
-  for (let mode of game.MODES.filter((m) => m != game.INFINITE)) {
+  for (let mode of game.MODES.filter((m) => game.LETTER_LIMITS[m] < Infinity)) {
     game.changeMode(mode);
     let dealt = new Set<number>();
     while (onBoard()) {
@@ -44,8 +44,8 @@ test("letters fall, so gaps are never below a letter", () => {
   });
 });
 
-test("endless never runs out", () => {
-  game.changeMode(game.INFINITE);
+test.each(["∞ Words", "Two Minutes!"])("%s never runs out of letters", (mode) => {
+  game.changeMode(mode);
   for (let i = 0; i < 500; i++) game.replaceLetter(board()[24]);
   expect(onBoard()).toBe(25);
 });
@@ -64,4 +64,24 @@ test("a redeal changes the letters but not how many there are", () => {
   game.redeal();
   expect(board().some((l) => ids.includes(l.id))).toBe(false);
   expect([onBoard(), get(game.supply)]).toEqual([25, 50]);
+});
+
+test("the clock runs only in the timed mode, from the first letter", () => {
+  game.startClock(1000);
+  expect(game.tick(999999)).toBe(120000);
+
+  game.changeMode(game.TIMED);
+  expect(game.tick(999999)).toBe(120000);
+  game.startClock(1000);
+  game.startClock(50000); // later letters don't add time
+  expect([game.tick(61000), get(game.gameOver)]).toEqual([60000, false]);
+  expect([game.tick(121000), get(game.gameOver)]).toEqual([0, true]);
+});
+
+test("a new game puts the clock back", () => {
+  game.changeMode(game.TIMED);
+  game.startClock(1000);
+  game.tick(121000);
+  game.startGame(5, "random");
+  expect([game.tick(130000), get(game.gameOver)]).toEqual([120000, false]);
 });

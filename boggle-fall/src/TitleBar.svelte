@@ -5,7 +5,7 @@
   import {
     mode,
     MODES,
-    INFINITE,
+    TIMED,
     LETTER_LIMITS,
     changeMode,
     supply,
@@ -13,9 +13,11 @@
     hintMode,
   } from "./stores";
   import GameHistory from "./GameHistory.svelte";
+  import Countdown from "./Countdown.svelte";
   import Hints from "./Hints.svelte";
   import { shorten } from "./util";
   export let score: number;
+  $: limited = LETTER_LIMITS[$mode] < Infinity;
   let info = false;
 
   // Head to head is its own page, but this is where people look for it
@@ -62,8 +64,10 @@
       {/each}
     </select>
     <Hints />
-    {#if $mode != INFINITE}
+    {#if limited}
       <span class="supply" title="Letters still to fall"><b>{$supply}</b> left</span>
+    {:else if $mode == TIMED}
+      <Countdown />
     {/if}
     <Score {score}></Score>
   </div>
@@ -73,8 +77,10 @@
     <h2>
       How many points
       <br />can you rack up
-      {#if $mode != INFINITE}
+      {#if limited}
         <br />with just {LETTER_LIMITS[$mode]} letters?
+      {:else if $mode == TIMED}
+        <br />in two minutes?
       {:else}
         <br />before you stop?
       {/if}
@@ -85,10 +91,15 @@
       After you use letters, they fall into your word list and new letters fall
       into their place.
     </p>
-    {#if $mode != INFINITE}
+    {#if limited}
       <p>
         When the letters run out, nothing new falls. The game ends when there
         are no words left, so make every letter count.
+      </p>
+    {:else if $mode == TIMED}
+      <p>
+        The clock starts when you pick your first letter, and the letters never
+        run out. Letting go of a swipe takes the word right away.
       </p>
     {/if}
     <h2>Hints</h2>

@@ -14,6 +14,9 @@
     replaceLetter,
     toLetters,
     bestCurrentScore,
+    mode,
+    startClock,
+    TIMED,
   } from "./stores";
   import { flip } from "svelte/animate";
   import { fly } from "svelte/transition";
@@ -23,6 +26,8 @@
   import { createTracer } from "./tracer";
 
   let grid: HTMLDivElement;
+
+  $: if ($selected.length) startClock();
 
   let lastScoreGap = -1;
   let lastScore = 0;
@@ -80,7 +85,8 @@
     return $letters[i]?.letter ? $letters[i] : null;
   }
 
-  // Unlike head-to-head there's no rush, so a dragged word waits for the +
+  // Letting go of a drag takes the word if you're on the clock. Otherwise
+  // there's no rush, so it waits for the +
   const tracer = createTracer<Letter>({
     letterAt,
     touching: (a, b) => !!areTouching(a, b),
@@ -94,6 +100,7 @@
       // Not `ready`, which may not have caught up with the last letter yet
       let word = toLetters($selected);
       if (word.length < 2 || !isWord(word)) resetInput();
+      else if ($mode == TIMED) doFinishWord();
     },
   });
   const { sweeping } = tracer;
@@ -258,6 +265,7 @@
     -webkit-touch-callout: none;
     touch-action: none;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent; /* or Android tints the whole board */
     display: grid;
     gap: 8px;
     justify-content: center;
