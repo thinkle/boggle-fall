@@ -19,61 +19,16 @@
   import { fly } from "svelte/transition";
   import { derived } from "svelte/store";
   import { isWord, scoreWord } from "./words";
-  import { getPageOffset } from "./util";
+  import Confirm from "./Confirm.svelte";
+  import { createTracer } from "./tracer";
 
   let grid: HTMLDivElement;
-
-  /* Select code for mouse/touch */
-  function selectLetter(
-    letter: { id: number; letter: string; selected?: boolean },
-    noOff = false,
-    noCut = false
-  ) {
-    /* Return true if selection changes,
-  false if it is unchanged...
-  */
-    if (!letter.letter) return false; // a gap
-    let last = $selected.at(-1);
-    // If we are the last item, remove us...
-    if (last == letter) {
-      // Remove last item...
-      if (!noOff) {
-        $selected.pop();
-        $selected = $selected;
-        return true;
-      }
-    } else if ($selected.indexOf(letter) == -1) {
-      // Otherwise, if we aren't already in the list...
-      if (!last || areTouching(letter, last)) {
-        $selected = [...$selected, letter];
-        return true;
-      }
-    } else if (!noCut) {
-      let idx = $selected.indexOf(letter);
-      $selected = $selected.slice(0, idx + 1);
-      return true;
-    }
-  }
 
   let lastScoreGap = -1;
   let lastScore = 0;
   let lastWord = "";
-  let readyToFinish = false;
-
-  function finishWord(force = false) {
-    let word = $selected;
-    let wordString = toLetters(word);
-    if (word.length > 1 && isWord(wordString)) {
-      if (force) {
-        doFinishWord();
-      } else {
-        readyToFinish = true;
-      }
-    } else {
-      $selected.forEach((l) => (l.selected = false));
-      resetInput();
-    }
-  }
+  $: selectedWord = toLetters($selected);
+  $: ready = selectedWord.length > 1 && isWord(selectedWord);
 
   function doFinishWord() {
     let wordString = toLetters($selected);
@@ -94,7 +49,7 @@
     keyboardSelected = [];
     patternIndex = 0;
     $selected = [];
-    readyToFinish = false;
+    tracer.stop();
   }
 
   let letterElements: {
@@ -109,79 +64,39 @@
     pattern.map((letter) => letterElements[letter.id])
   );
 
-  function getTouchedLetter(e) {
-    for (let t of e.touches) {
-      let hovered = document.elementsFromPoint(t.pageX, t.pageY);
-      for (let h of hovered) {
-        for (let id in letterElements) {
-          let el = letterElements[id];
-          if (h == el) {
-            let hoveredLetter = $letters.find((l) => l.id == id);
-            // Ignore touch at the edge of hovered letter...
-            let w = el.clientWidth;
-            let h = el.clientHeight;
-            let { x, y } = getPageOffset(el);
-            let touchX = t.pageX;
-            let touchY = t.pageY;
-
-            // Check if we are in the center half of the letter...
-            if (touchX > x + 0.25 * w && touchX < x + 0.75 * w) {
-              return hoveredLetter;
-            }
-          }
-        }
-      }
-    }
+  function letterAt(e: PointerEvent, reach: number) {
+    // Where letters belong, ignoring any still falling into place
+    let boxes = $letters.map((l) => letterElements[l.id]);
+    let cell = boxes[1].offsetLeft - boxes[0].offsetLeft;
+    let { left, top } = grid.getBoundingClientRect();
+    let i = boxes.findIndex(
+      (box) =>
+        Math.hypot(
+          e.clientX - left - box.offsetLeft - box.offsetWidth / 2,
+          e.clientY - top - box.offsetTop - box.offsetHeight / 2
+        ) <
+        cell * Math.min(reach, 0.5)
+    );
+    return $letters[i]?.letter ? $letters[i] : null;
   }
 
-  let lastTouched;
-  let initialTouchTarget;
-
-  function onTouchMove(e) {
-    e.preventDefault();
-    let letter = getTouchedLetter(e);
-    if (!letter) {
-      return;
-    }
-    clickMode = false;
-    if (letter == initialTouchTarget) {
-      return;
-    } else if (letter == lastTouched) {
-      return;
-    } else {
-      selectLetter(letter, true, false);
-      lastTouched = letter;
-    }
-  }
-  let changeIndex = 0;
-
-  function onTouchEnd(e) {
-    e.preventDefault();
-    finishWord();
-  }
-
-  function onTouchStart(e) {
-    let letter = getTouchedLetter(e);
-    initialTouchTarget = letter;
-    lastTouched = initialTouchTarget;
-    if (letter) {
-      selectLetter(letter);
-    }
-  }
-
-  /* Click-related code */
-  let clickMode = false;
-
-  function maybeFinishWord() {
-    if ($selected && !clickMode) {
-      finishWord();
-    }
-  }
-
-  function clickSelectLetter(letter) {
-    clickMode = true;
-    selectLetter(letter);
-  }
+  // Unlike head-to-head there's no rush, so a dragged word waits for the +
+  const tracer = createTracer<Letter>({
+    letterAt,
+    touching: (a, b) => !!areTouching(a, b),
+    get: () => $selected,
+    set: (path) => {
+      keyboardPatterns = [];
+      keyboardSelected = [];
+      $selected = path;
+    },
+    release: () => {
+      // Not `ready`, which may not have caught up with the last letter yet
+      let word = toLetters($selected);
+      if (word.length < 2 || !isWord(word)) resetInput();
+    },
+  });
+  const { sweeping } = tracer;
 
   let keyboardPatterns: Letter[][] = [];
   let keyboardSelected: Letter[] = [];
@@ -218,7 +133,8 @@
       keyboardPatterns = [];
     }
     if (e.key == "Return" || e.key == "Enter") {
-      finishWord(true);
+      if (ready) doFinishWord();
+      else resetInput();
     }
     if (e.key == "Tab" || e.key == "ArrowRight") {
       if (keyboardPatterns.length > 1) {
@@ -277,7 +193,6 @@
 </script>
 
 <svelte:window
-  on:mouseup={() => maybeFinishWord()}
   on:keydown={handleKeyboardInput}
 />
 
@@ -288,10 +203,10 @@
 </div>
 <main
   bind:this={grid}
-  on:touchstart={onTouchStart}
-  on:touchend={onTouchEnd}
-  on:touchmove={onTouchMove}
-  on:click={() => finishWord()}
+  on:pointerdown={tracer.down}
+  on:pointermove={tracer.move}
+  on:pointerup={tracer.up}
+  on:pointercancel={resetInput}
 >
   <EffectCanvas
     parent={grid}
@@ -307,26 +222,7 @@
       in:fly|local={{ y: -100, duration: 1000 }}
       out:send={{ key: letter.id, duration: 1000 }}
       style:position="relative"
-      on:click|stopPropagation={() => clickSelectLetter(letter)}
-      on:mousemove={(e) => {
-        if (e.buttons) {
-          let changed = selectLetter(letter, true);
-          if (changed) {
-            clickMode = false;
-          }
-        }
-      }}
     >
-      <!-- <div class="target"            
-            on:mouseenter={(e)=>{
-              
-            if (e.buttons) {
-              console.log('Mouse enter target w button!')
-              selectLetter(letter,false)
-            }
-          }}          
-          >
-          </div> -->
       {#if letter.letter}
         <LetterBlock
           selected={$selected.includes(letter) ||
@@ -337,41 +233,15 @@
     </div>
   {/each}
 </main>
-{#if readyToFinish}
-  <div class="submit-holder">
-    <button class="add-button" on:click={doFinishWord}> + </button>
-  </div>
-{/if}
+<Confirm
+  shown={$selected.length > 0 && !$sweeping}
+  {ready}
+  color="rgb(216, 0, 83)"
+  on:take={doFinishWord}
+  on:clear={resetInput}
+/>
 
 <style>
-  .add-button {
-    width: 2em;
-    height: 2em;
-    border-radius: 50%;
-    border: none;
-    display: grid;
-    place-content: center;
-    background-color: rgb(216, 0, 83);
-    color: white;
-    font-weight: bold;
-    box-shadow: 4px 4px #777a;
-  }
-  .add-button:hover {
-    filter: brightness(1.1);
-  }
-  .add-button:active {
-    filter: brightness(1.2);
-    transform: translate(2px, 2px);
-    box-shadow: 2px 2px #777a;
-  }
-  .submit-holder {
-    display: flex;
-    width: 100%;
-    justify-content: center;
-    position: relative;
-    z-index: 100;
-  }
-
   :root {
     font-family: "Bild Variable Web", sans-serif;
   }
@@ -384,6 +254,10 @@
   main {
     margin: auto;
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: none;
+    cursor: pointer;
     display: grid;
     gap: 8px;
     justify-content: center;

@@ -2,7 +2,9 @@
   import { onDestroy } from "svelte";
   import { fly, scale } from "svelte/transition";
   import LetterBlock from "../lib/LetterBlock.svelte";
+  import Confirm from "../Confirm.svelte";
   import { praise } from "../scoring";
+  import { createTracer } from "../tracer";
   import WordScore from "../WordScore.svelte";
   import { claim as submitClaim, rejection, setTracing } from "./connection";
   import { dictionary } from "./dictionary";
@@ -57,7 +59,7 @@
     path = next;
   }
   function clear() {
-    dragging = false;
+    tracer.stop();
     if (path.length) setPath([]);
   }
 
@@ -106,10 +108,16 @@
     clear();
   }
 
-  /* Drag through letters and let go, or tap them one at a time */
-  let dragging = false;
-  let moved = false;
-  let tappedLast = false;
+  // Letting go of a drag submits at once: this is a race
+  const cellOf = (id: number) => board.findIndex((t) => t?.id == id);
+  const tracer = createTracer<number>({
+    letterAt: (e, reach) => tileAt(e, reach)?.id ?? null,
+    touching: (a, b) => touching(cellOf(a), cellOf(b), size),
+    get: () => path,
+    set: setPath,
+    release: submit,
+  });
+  const { sweeping } = tracer;
 
   function tileAt(e: PointerEvent, reach: number) {
     let box = grid.getBoundingClientRect();
@@ -119,52 +127,9 @@
     let col = Math.floor(x);
     let row = Math.floor(y);
     if (col < 0 || row < 0 || col >= size || row >= size) return null;
-    // A circle, so diagonal drags don't clip the neighbours
     if (Math.hypot(x - col - 0.5, y - row - 0.5) > reach) return null;
     return board[row * size + col];
   }
-  function canFollow(id: number) {
-    if (!path.length) return true;
-    let last = path[path.length - 1];
-    return touching(
-      board.findIndex((t) => t?.id == last),
-      board.findIndex((t) => t?.id == id),
-      size
-    );
-  }
-  function down(e: PointerEvent) {
-    if (!e.isPrimary || watching) return;
-    let tile = tileAt(e, 0.7);
-    if (!tile) return;
-    grid.setPointerCapture(e.pointerId);
-    dragging = true;
-    moved = false;
-    tappedLast = path[path.length - 1] == tile.id;
-    let at = path.indexOf(tile.id);
-    if (at >= 0) setPath(path.slice(0, at + 1));
-    else setPath(canFollow(tile.id) ? [...path, tile.id] : [tile.id]);
-  }
-  function move(e: PointerEvent) {
-    if (!dragging || !e.isPrimary) return;
-    let tile = tileAt(e, 0.38);
-    if (!tile || tile.id == path[path.length - 1]) return;
-    let at = path.indexOf(tile.id);
-    if (at >= 0) setPath(path.slice(0, at + 1));
-    else if (canFollow(tile.id)) setPath([...path, tile.id]);
-    else return;
-    moved = true;
-  }
-  function up(e: PointerEvent) {
-    if (!dragging || !e.isPrimary) return;
-    dragging = false;
-    if (moved) {
-      if (path.length > 1) submit();
-    } else if (tappedLast) {
-      // Tapping the last letter again takes it back
-      setPath(path.slice(0, -1));
-    }
-  }
-
   function key(e: KeyboardEvent) {
     if (watching || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key == "Escape") {
@@ -231,9 +196,9 @@
   style:--size={size}
   bind:this={grid}
   style:--mine="var(--p{seat})"
-  on:pointerdown={down}
-  on:pointermove={move}
-  on:pointerup={up}
+  on:pointerdown={(e) => watching || tracer.down(e)}
+  on:pointermove={tracer.move}
+  on:pointerup={tracer.up}
   on:pointercancel={clear}
 >
   {#each board.map((tile, i) => ({ tile, i })).filter((c) => c.tile) as { tile, i } (tile?.id)}
@@ -274,12 +239,13 @@
 </div>
 
 {#if !watching}
-  <!-- For words made by tapping or typing; letting go of a drag submits it.
-       There from the first letter, so you can see where you're headed. -->
-  <div class="confirm" style:--mine="var(--p{seat})" class:shown={path.length && !(dragging && moved)}>
-    <button class="clear" on:click={clear} aria-label="Clear">×</button>
-    <button class="take" class:lit={ready} disabled={!ready} on:click={submit} aria-label="Take it">+</button>
-  </div>
+  <Confirm
+    shown={path.length > 0 && !$sweeping}
+    {ready}
+    color="var(--p{seat})"
+    on:take={submit}
+    on:clear={clear}
+  />
 {/if}
 
 <style>
@@ -344,19 +310,6 @@
     from { stroke-dashoffset: 1; }
     to { stroke-dashoffset: 0; }
   }
-  .confirm { display: flex; align-items: center; gap: 16px; visibility: hidden; }
-  .confirm.shown { visibility: visible; }
-  .confirm button {
-    display: grid;
-    place-content: center;
-    padding: 0;
-    border-radius: 50%;
-    line-height: 1;
-    touch-action: manipulation;
-  }
-  .take { width: 56px; height: 56px; border: 2px solid #bbb; background: none; color: #999; font-size: 2.25rem; }
-  .take.lit { border-color: var(--mine); background: var(--mine); color: white; box-shadow: 0 3px 8px #0004; }
-  .clear { width: 40px; height: 40px; border: 1px solid; background: none; font-size: 1.5rem; margin-left: -56px; }
   @media (prefers-reduced-motion: reduce) {
     .cell { transition: none; }
     .claim-line { animation: none; }

@@ -9,13 +9,15 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
   (`src/versus/room.test.ts`) and solo's supply of letters (`src/stores.test.ts`), not the screens or
   Firebase. When you change a rule, change its test.
 - Before pushing, run `npm ci && npm test && npm run build` in `boggle-fall/`.
-  `npm run check` lists about 46 old type errors; add none in `src/versus`.
+  `npm run check` lists about 34 old type errors; add none in `src/versus`.
 - This repo is public: no secrets or personal files.
 - `word-fall.netlify.app` only redirects here (`boggle-fall/netlify.toml`).
 
 ## Code
 - Games are limited by letters, always a whole number of boards, never by words or time (solo also has endless).
 - Solo: `src/App.svelte`, `src/stores.ts`, `src/words.ts`; scoring shared with head-to-head in `src/scoring.ts`.
+- Both modes share their controls: `src/tracer.ts` (tap or drag to pick letters) and `src/Confirm.svelte`
+  (the + and × buttons). Letting go of a drag submits in head-to-head; solo waits for the +.
 - Head-to-head (`/versus`, up to 16 players) is in `src/versus/`:
   - `rules.ts`: board rules, pure.
   - `room.ts`: what can happen in a game (joining, claims, clashes, votes), pure.
