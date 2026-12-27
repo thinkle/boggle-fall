@@ -41,7 +41,7 @@
   $: if ($gameOver) saveGame();
 </script>
 
-<div class="wrap">
+<div class="wrap" class:over={$gameOver}>
   <TitleBar score={$score} />
   <div class="center" on:click|stopPropagation>
     {#if !$gameOver}
@@ -101,5 +101,13 @@
     flex-direction: column;
     justify-content: space-between;
     align-items: center;
+  }
+  /* The board has to stay put, but the results can be longer than the screen */
+  .wrap.over {
+    overflow-y: auto;
+    justify-content: flex-start;
+  }
+  .wrap.over > :global(*) {
+    flex-shrink: 0;
   }
 </style>

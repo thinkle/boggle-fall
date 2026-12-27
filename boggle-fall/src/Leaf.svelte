@@ -28,11 +28,11 @@
 .word-wrap {
   display: grid;
   place-content: center;
+  padding: 10px 12px 2px; /* room for the badge */
 }  
  .word {  
   --size : 22px;
   --pad: 8px;
-  --badge: 16px;
   font-size: var(--size);
   white-space: nowrap;
   padding: var(--pad);
@@ -45,40 +45,46 @@
  }
  .good {
   --score-color: green;
+  --score-text: white;
  }
  .great {
   --score-color: orange;
+  --score-text: black;
  }
 
   .best {
     --score-color: orange;
+    --score-text: black;
     background-color: var(--gold,#ffcf8a);
   }
+  /* Upright and never smaller than this, so it's readable on a phone */
   .score-badge {
     position: absolute;
-    transform: rotate(-17deg);
-    top: calc(-1*var(--badge));
-    right: calc(-1*var(--badge));
-    border-radius: 50%;
-    width:  calc(1.125*var(--badge,16px));
-    height: calc(1.125*var(--badge,16px));
-    font-size: var(--badge,16px);
+    transform: rotate(calc(-1 * var(--angle)));
+    top: -14px;
+    right: -16px;
+    box-sizing: border-box;
+    min-width: 24px;
+    height: 22px;
+    padding: 0 5px;
+    border-radius: 11px;
+    font-size: 15px;
     font-weight: bold;
+    line-height: 1;
     display: grid;
     place-content: center;
-    background-color: var(--score-color);    
+    background-color: var(--score-color);
+    color: var(--score-text);
   }
 
   @media screen and (width < 1000px) {
     div {
-      --badge: 14px;
       --size: 18px;
       --pad: 4px;
     }
   }
   @media screen and (width < 600px) {
     div {
-      --badge: 12px;
       --size: 16px;
       --pad: 3px;
     }

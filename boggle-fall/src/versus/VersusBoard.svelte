@@ -274,7 +274,12 @@
 </div>
 
 {#if !watching}
-  <button class="take" disabled={!ready} on:click={submit}>Take it</button>
+  <!-- For words made by tapping or typing; letting go of a drag submits it.
+       There from the first letter, so you can see where you're headed. -->
+  <div class="confirm" style:--mine="var(--p{seat})" class:shown={path.length && !(dragging && moved)}>
+    <button class="clear" on:click={clear} aria-label="Clear">×</button>
+    <button class="take" class:lit={ready} disabled={!ready} on:click={submit} aria-label="Take it">+</button>
+  </div>
 {/if}
 
 <style>
@@ -339,8 +344,19 @@
     from { stroke-dashoffset: 1; }
     to { stroke-dashoffset: 0; }
   }
-  .take { padding: 12px 28px; }
-  .take:disabled { visibility: hidden; }
+  .confirm { display: flex; align-items: center; gap: 16px; visibility: hidden; }
+  .confirm.shown { visibility: visible; }
+  .confirm button {
+    display: grid;
+    place-content: center;
+    padding: 0;
+    border-radius: 50%;
+    line-height: 1;
+    touch-action: manipulation;
+  }
+  .take { width: 56px; height: 56px; border: 2px solid #bbb; background: none; color: #999; font-size: 2.25rem; }
+  .take.lit { border-color: var(--mine); background: var(--mine); color: white; box-shadow: 0 3px 8px #0004; }
+  .clear { width: 40px; height: 40px; border: 1px solid; background: none; font-size: 1.5rem; margin-left: -56px; }
   @media (prefers-reduced-motion: reduce) {
     .cell { transition: none; }
     .claim-line { animation: none; }
