@@ -261,7 +261,7 @@
         {/each}
       </div>
       <p>
-        Everyone shares one board. Finish a word to claim its letters. For a moment, a higher-scoring word can still steal them. Clean mode is on, so rude words don't count.
+        Everyone shares one board. Finish a word to claim its letters. For a moment, a higher-scoring word can still steal them.
       </p>
     {/if}
     <fieldset>
