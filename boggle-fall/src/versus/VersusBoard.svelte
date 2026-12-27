@@ -7,7 +7,8 @@
   import { createTracer } from "../tracer";
   import WordScore from "../WordScore.svelte";
   import { claim as submitClaim, rejection, setTracing } from "./connection";
-  import { dictionary } from "./dictionary";
+  import { soloOnly } from "../soloWords";
+  import { dictionary, whyNot } from "./dictionary";
   import {
     findPath,
     resolvePath,
@@ -101,7 +102,7 @@
     if (attempt.length < minLength) {
       say(`You need ${minLength}+ letters`);
     } else if (!dictionary.words.has(attempt)) {
-      say(`${attempt.toUpperCase()} isn't a word`);
+      say(whyNot(attempt));
     } else {
       submitClaim(path);
     }
@@ -186,7 +187,12 @@
 <div class="word">
   {#if word}
     <span class:ready>{word.toUpperCase()}</span>
-    <WordScore {word} />
+    {#if soloOnly.has(word) && !$sweeping}
+      <!-- Tapped out: the + stays off, so say why. A drag gets a notice when it's let go. -->
+      <span class="clean">Clean mode</span>
+    {:else}
+      <WordScore {word} />
+    {/if}
   {/if}
 </div>
 
@@ -249,6 +255,7 @@
 {/if}
 
 <style>
+  .clean { font-size: 1rem; padding: 2px 10px; border: 1px solid; border-radius: 99px; }
   .word {
     height: 2.5rem;
     display: flex;

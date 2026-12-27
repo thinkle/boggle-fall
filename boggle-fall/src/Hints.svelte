@@ -4,6 +4,7 @@
   import type { Letter } from "./stores";
   import { letterTrees } from "./stores";
   import { findMatchingWords, scoreWord } from "./words";
+  import { soloOnly } from "./soloWords";
   import { TreeNode } from "./trees";
   let words: string[] = [];
 
@@ -23,7 +24,8 @@
     if (!possibleWords) {
       return [];
     }
-    if (possibleWords.includes(wordStem)) {
+    // Rude words count in solo, but we don't suggest them
+    if (possibleWords.includes(wordStem) && !soloOnly.has(wordStem)) {
       // Make sure this word is on our tree!
       // First letter...
       let previousNode: TreeNode | undefined = $letterTrees.get(ltrs[0]);

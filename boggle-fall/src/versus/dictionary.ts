@@ -1,7 +1,15 @@
 import rawWords from "../wordsEn.txt?raw";
 import { computeLetterValues, scoreWordWith } from "../scoring";
+import { soloOnly } from "../soloWords";
 import { makeDictionary, parseWords } from "./rules";
 
-export const dictionary = makeDictionary(parseWords(rawWords));
+/* Head-to-head is always in clean mode: students play it, and everyone sees every word */
+export const dictionary = makeDictionary(parseWords(rawWords).filter((w) => !soloOnly.has(w)));
 const values = computeLetterValues(rawWords);
 export const score = (word: string) => scoreWordWith(values, word);
+
+export function whyNot(word: string) {
+  return soloOnly.has(word)
+    ? "Clean mode!"
+    : `${word.toUpperCase()} isn't a word`;
+}

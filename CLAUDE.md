@@ -8,6 +8,7 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
 - Every push runs `npm test`, and a failure stops the deploy. The tests cover the head-to-head rules
   (`src/versus/room.test.ts`) and solo's supply of letters (`src/stores.test.ts`), not the screens or
   Firebase. When you change a rule, change its test.
+- `src/wordList.test.ts` covers the word list.
 - Before pushing, run `npm ci && npm test && npm run build` in `boggle-fall/`.
   `npm run check` lists about 34 old type errors; add none in `src/versus`.
 - This repo is public: no secrets or personal files.
@@ -33,3 +34,15 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
 - A word is held for `CLASH_MS` before it scores, so a better one can steal its letters.
 - To try it locally without touching live games: `firebase emulators:start --only database`, then
   `VITE_EMULATOR=1 npm run dev`.
+
+## Words
+- `src/wordsEn.txt` is every word that counts in solo. Head-to-head uses it minus the solo-only words.
+  Don't edit it by hand: put the word and a reason in `src/word_review.txt` (tab between them), then
+  `npm run review-words`. List every form (plural, -ed, -ing), since only exact words match.
+- Reasons:
+  - `slur`, `abbreviation`, `not a word`: out of both modes.
+  - `vulgar`, `sexual`, `violent`: solo only (`src/soloWords.ts`). Head-to-head answers "Clean mode!",
+    and solo's hints never suggest them. Head-to-head is prudish because students play it: body parts
+    and words with a second, clean meaning (ass, cock) are solo only too.
+  - `added`: a real word the original list lacked.
+- Words for who people are (gay, lesbian, queer, bisexual) count in both. So do obscure real words.
