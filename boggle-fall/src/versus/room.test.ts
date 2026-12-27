@@ -25,7 +25,7 @@ function playing(bag = "catsdogcatsdogcatsdog"): Room {
     board: [..."catxsxdog"].map((letter, i) => ({ id: i + 1, letter })),
     bag: [...bag].map((letter, i) => ({ id: 50 + i, letter })),
     seats: ["a", "b", "c"].map((token) => ({
-      token, name: token, score: 0, stuck: false, shuffle: false, waiting: false,
+      token, name: token, score: 0, stuck: false, shuffle: false, waiting: false, votes: {},
     })),
   };
 }
@@ -237,8 +237,9 @@ describe("coming and going", () => {
     let room = playing();
     let here = only("d");
     referee.join(room, at("d", 10, here), "Dee");
-    referee.setRules(room, at("d", 20, here), { size: 6 });
-    expect([room.phase, room.size, room.seats.length]).toEqual(["lobby", 6, 1]);
+    referee.voteRules(room, at("d", 20, here), { size: 6 });
+    let { size } = view(room, at("d", 20, here)).state;
+    expect([room.phase, size, room.seats.length]).toEqual(["lobby", 6, 1]);
   });
 
   test("a game left for long enough starts afresh, even for its own players", () => {
@@ -258,5 +259,60 @@ describe("coming and going", () => {
     expect(room.moves[0]).toEqual({ player: 0, word: "cat", points: 5, best: 5, tied: [], beaten: [] });
     expect([room.claims, room.minLength, room.size]).toEqual([[], 4, 5]);
     expect(readRoom("nonsense", 0).phase).toBe("lobby");
+  });
+});
+
+describe("voting on the settings", () => {
+  const lobby = (): Room => ({ ...playing(), phase: "lobby", minLength: 4, size: 5, board: [], bag: [] });
+  const vote = (room: Room, who: string, size: number) =>
+    referee.voteRules(room, at(who, 0), { size });
+  const size = (room: Room, here = everyone) => view(room, at("a", 0, here)).state.size;
+
+  test("the most votes wins, and with none it stays as it was", () => {
+    let room = lobby();
+    expect(size(room)).toBe(5);
+    vote(room, "a", 6);
+    vote(room, "b", 6);
+    vote(room, "c", 8);
+    expect(size(room)).toBe(6);
+  });
+  test("a tie goes to the last vote", () => {
+    let room = lobby();
+    vote(room, "a", 6);
+    vote(room, "b", 8);
+    expect(size(room)).toBe(8);
+    vote(room, "c", 7);
+    expect(size(room)).toBe(7);
+  });
+  test("switching away and back doesn't win a tie", () => {
+    let room = lobby();
+    vote(room, "a", 6);
+    vote(room, "b", 8);
+    vote(room, "a", 8);
+    vote(room, "a", 6);
+    expect(size(room)).toBe(8);
+  });
+  test("people who've left don't count", () => {
+    let room = lobby();
+    vote(room, "a", 6);
+    vote(room, "b", 8);
+    expect(size(room, new Set(["a", "c"]))).toBe(6);
+  });
+  test("each setting is voted on separately", () => {
+    let room = lobby();
+    vote(room, "a", 6);
+    referee.voteRules(room, at("b", 0), { minLength: 3 });
+    let { size, minLength } = view(room, at("a", 0)).state;
+    expect([size, minLength]).toEqual([6, 3]);
+  });
+  test("the round is played with the winners, and votes carry over", () => {
+    let room = lobby();
+    room.minLength = 3;
+    vote(room, "a", 6);
+    vote(room, "b", 6);
+    referee.start(room, at("a", 0));
+    expect([room.size, room.board.length]).toEqual([6, 36]);
+    vote(room, "a", 8); // too late for this one
+    expect(room.seats.map((s) => s.votes.size?.choice)).toEqual([6, 6, undefined]);
   });
 });

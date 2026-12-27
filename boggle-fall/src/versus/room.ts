@@ -17,6 +17,7 @@ import {
   shuffleVotesNeeded,
   tilesFor,
   toWord,
+  winningVote,
   type Board,
   type Claim,
   type Dictionary,
@@ -24,7 +25,9 @@ import {
   type GameState,
   type Move,
   type Phase,
+  type Setting,
   type Tile,
+  type Votes,
 } from "./rules";
 
 const COUNTDOWN_MS = 3000;
@@ -42,11 +45,12 @@ export type Seat = {
   stuck: boolean;
   shuffle: boolean;
   waiting: boolean;
+  votes: Votes;
 };
 export type Room = {
   phase: Phase;
   ended: Ending | null;
-  minLength: number;
+  minLength: number; // these two are set by the votes when a round starts
   size: number;
   startAt: number; // when the countdown ends
   updated: number;
@@ -92,7 +96,7 @@ export function readRoom(saved: string, now: number): Room {
   try {
     let read: Room = { ...blank, ...JSON.parse(saved) };
     read.seats = read.seats.map((s) => ({
-      ...{ score: 0, stuck: false, shuffle: false, waiting: false },
+      ...{ score: 0, stuck: false, shuffle: false, waiting: false, votes: {} },
       ...s,
     }));
     read.moves = read.moves.map((m) => ({
@@ -122,15 +126,22 @@ function deserted(room: Room, here: Set<string>) {
   );
 }
 
+/* Only people who are here get a say */
+function favored(room: Room, here: Set<string>, setting: Setting) {
+  let ballots = room.seats.filter((s) => here.has(s.token)).map((s) => s.votes);
+  return winningVote(ballots, setting, room[setting]);
+}
+
 export function view(room: Room, { token, here, now }: Context) {
   let seats = seatsHeld(room, here);
   // It picks up again if any of them come back
   let phase = deserted(room, here) ? "lobby" : phaseAt(room, now);
+  let between = phase == "lobby" || phase == "over";
   let state: GameState = {
     phase,
     ended: room.ended,
-    minLength: room.minLength,
-    size: room.size,
+    minLength: between ? favored(room, here, "minLength") : room.minLength,
+    size: between ? favored(room, here, "size") : room.size,
     // Don't let anyone read the board early
     board: phase == "countdown" ? room.board.map(() => null) : room.board,
     bagCount: room.bag.length,
@@ -289,6 +300,7 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
         stuck: false,
         shuffle: false,
         waiting: true,
+        votes: {},
       });
     }
     if (midGame(room, ctx)) dealIn(room);
@@ -300,9 +312,15 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
     if (midGame(room, ctx)) return null;
     let seats = room.seats.filter((s) => ctx.here.has(s.token));
     if (seats.length < 2) return "You need at least two players";
+    room.minLength = favored(room, ctx.here, "minLength");
+    room.size = favored(room, ctx.here, "size");
     for (let s of seats) {
       s.score = 0;
       s.waiting = false;
+      // Votes carry over to the next round, but not what else you tried on the way
+      for (let vote of Object.values(s.votes)) {
+        vote.picked = { [vote.choice]: vote.picked[vote.choice] };
+      }
     }
     room.seats = seats;
     resetVotes(room);
@@ -392,8 +410,8 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
     return null;
   }
 
-  /* The same for everyone, and changed only between rounds */
-  function setRules(
+  /* Ask for a setting. The votes are counted when the round starts. */
+  function voteRules(
     room: Room,
     ctx: Context,
     { minLength, size }: Partial<Pick<Room, "minLength" | "size">>
@@ -401,10 +419,16 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
     refresh(room, ctx);
     if (midGame(room, ctx)) return null;
     if (deserted(room, ctx.here)) reset(room, ctx);
-    if (minLength && WORD_LENGTHS.includes(minLength)) room.minLength = minLength;
-    if (size && BOARD_SIZES.includes(size)) room.size = size;
+    let seat = room.seats.find((s) => s.token == ctx.token);
+    if (!seat) return null;
+    if (minLength && WORD_LENGTHS.includes(minLength)) cast(room, seat, "minLength", minLength);
+    if (size && BOARD_SIZES.includes(size)) cast(room, seat, "size", size);
     return null;
   }
+  function cast(room: Room, seat: Seat, setting: Setting, choice: number) {
+    let picked = seat.votes[setting]?.picked ?? {};
+    seat.votes[setting] = { choice, picked: { [choice]: room.nextId++, ...picked } };
+  }
 
-  return { join, start, claim, tick, vote, setRules };
+  return { join, start, claim, tick, vote, voteRules };
 }

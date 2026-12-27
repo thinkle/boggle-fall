@@ -20,6 +20,26 @@ export function shuffleVotesNeeded(voters: number) {
   return voters <= 4 ? voters : Math.floor(voters / 2) + 1;
 }
 
+/* The settings each person has asked for, and when they first picked each value */
+export type Setting = "minLength" | "size";
+export type Votes = Partial<Record<Setting, { choice: number; picked: Record<number, number> }>>;
+
+/* The most votes wins, and a tie goes to whichever got a vote last. Going back to
+   something you picked before keeps its old place, so re-tapping can't win a tie. */
+export function winningVote(ballots: Votes[], setting: Setting, current: number) {
+  let options = new Map<number, { count: number; last: number }>();
+  for (let vote of ballots.map((b) => b[setting])) {
+    if (!vote) continue;
+    let { count, last } = options.get(vote.choice) ?? { count: 0, last: 0 };
+    options.set(vote.choice, {
+      count: count + 1,
+      last: Math.max(last, vote.picked[vote.choice]),
+    });
+  }
+  let [winner] = [...options].sort(([, a], [, b]) => b.count - a.count || b.last - a.last);
+  return winner ? winner[0] : current;
+}
+
 export type Tile = { id: number; letter: string };
 export type Board = (Tile | null)[];
 
@@ -30,6 +50,7 @@ export type Player = {
   shuffle: boolean; // has asked for a shuffle
   connected: boolean;
   waiting: boolean; // not in a round: in the lobby, or arrived after one ended
+  votes: Votes;
 };
 export type Move = {
   player: number;
@@ -53,7 +74,7 @@ export type GameState = {
   phase: Phase;
   ended: Ending | null; // why the last round finished
   minLength: number;
-  size: number; // for the next round; the board on show may differ
+  size: number; // between rounds, what the votes favor; the board on show may differ
   board: Board;
   bagCount: number;
   // Anyone waiting comes after everyone in the round

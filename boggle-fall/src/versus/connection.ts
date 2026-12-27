@@ -285,8 +285,8 @@ export const setStuck = (stuck: boolean) =>
   act((r) => referee.vote(r, context(), { stuck }));
 export const setShuffle = (shuffle: boolean) =>
   act((r) => referee.vote(r, context(), { shuffle }));
-export const setRules = (rules: { minLength?: number; size?: number }) =>
-  act((r) => referee.setRules(r, context(), rules));
+export const voteRules = (rules: { minLength?: number; size?: number }) =>
+  act((r) => referee.voteRules(r, context(), rules));
 
 /* Say that we're onto something, never which letters */
 export function setTracing(active: boolean) {

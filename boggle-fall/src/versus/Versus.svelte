@@ -9,11 +9,11 @@
     newGame,
     online,
     rejection,
-    setRules,
     setShuffle,
     setStuck,
     start,
     tracing,
+    voteRules,
     you,
   } from "./connection";
   import { parseCode } from "./codes";
@@ -26,6 +26,7 @@
     type GameState,
   } from "./rules";
   import VersusBoard from "./VersusBoard.svelte";
+  import VoteDots from "./VoteDots.svelte";
   import WordHistory from "./WordHistory.svelte";
 
   let name = localStorage.getItem("versus-name") || "";
@@ -271,10 +272,11 @@
           <input
             type="radio"
             name="min"
-            checked={$game.minLength == n}
-            on:change={() => setRules({ minLength: n })}
+            checked={me?.votes.minLength?.choice == n}
+            on:change={() => voteRules({ minLength: n })}
           />
           {n} letters
+          <VoteDots {players} setting="minLength" choice={n} />
         </label>
       {/each}
     </fieldset>
@@ -285,10 +287,11 @@
           <input
             type="radio"
             name="size"
-            checked={$game.size == n}
-            on:change={() => setRules({ size: n })}
+            checked={me?.votes.size?.choice == n}
+            on:change={() => voteRules({ size: n })}
           />
           {n}×{n}
+          <VoteDots {players} setting="size" choice={n} />
         </label>
       {/each}
     </fieldset>
