@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { CLASH_MS, createReferee, newRoom, type Room } from "./room";
+import { ABANDONED_MS, CLASH_MS, createReferee, newRoom, readRoom, view, type Room } from "./room";
 import { MAX_PLAYERS, findAnyWord, makeDictionary, tilesFor } from "./rules";
 
 const POINTS: Record<string, number> = {
@@ -172,7 +172,7 @@ test("letters come in whole boards, with more for more players", () => {
 });
 
 describe("seats", () => {
-  test("a full game turns people away, and latecomers wait", () => {
+  test("a full game turns people away, and latecomers play at once", () => {
     let room = newRoom(0);
     let here = new Set(Array.from({ length: MAX_PLAYERS + 1 }, (_, i) => `p${i}`));
     expect(referee.join(room, at("p0", 0, here), "One")).toBeNull();
@@ -180,8 +180,83 @@ describe("seats", () => {
     referee.join(room, at("p1", 0, here), "Two");
     expect(referee.start(room, at("p0", 0, here))).toBeNull();
     referee.join(room, at("p2", 10, here), "Late");
-    expect(room.seats.map((s) => s.waiting)).toEqual([false, false, true]);
+    expect(room.seats.map((s) => s.waiting)).toEqual([false, false, false]);
     for (let i = 3; i < MAX_PLAYERS; i++) referee.join(room, at(`p${i}`, 10, here), "X");
     expect(referee.join(room, at(`p${MAX_PLAYERS}`, 10, here), "Extra")).toMatch(/seats are taken/);
+  });
+});
+
+describe("coming and going", () => {
+  const only = (...tokens: string[]) => new Set(tokens);
+
+  test("a latecomer can score, and brings letters with them", () => {
+    let room = playing();
+    let letters = room.board.length + room.bag.length;
+    let here = only("a", "b", "c", "d");
+    expect(referee.join(room, at("d", 10, here), "Dee")).toBeNull();
+    expect(room.board.length + room.bag.length).toBe(letters + tilesFor(4, 3) - tilesFor(3, 3));
+    expect(new Set(room.bag.map((t) => t.id)).size).toBe(room.bag.length);
+    expect(referee.claim(room, at("d", 20, here), DOG)).toBeNull();
+    referee.tick(room, at("d", 20 + CLASH_MS, here));
+    expect(scores(room)).toEqual([0, 0, 0, 6]);
+  });
+
+  test("someone back under the same name gets their seat and score", () => {
+    let room = playing();
+    room.seats[1].score = 7;
+    referee.join(room, at("new", 10, only("a", "c", "new")), " B ");
+    expect(room.seats.map((s) => [s.token, s.score])).toEqual([["a", 0], ["new", 7], ["c", 0]]);
+  });
+
+  test("but nobody can take the seat of someone who's here", () => {
+    let room = playing();
+    referee.join(room, at("new", 10, only("a", "b", "c", "new")), "b");
+    expect(room.seats.map((s) => s.token)).toEqual(["a", "b", "c", "new"]);
+  });
+
+  test("newcomers to a deserted round get a lobby and can start", () => {
+    let room = playing();
+    let here = only("d", "e");
+    referee.join(room, at("d", 10, here), "Dee");
+    referee.join(room, at("e", 10, here), "Eve");
+    expect(view(room, at("d", 10, here)).state.phase).toBe("lobby");
+    expect(referee.start(room, at("d", 20, here))).toBeNull();
+    expect(room.seats.map((s) => [s.token, s.waiting])).toEqual([["d", false], ["e", false]]);
+  });
+
+  test("a deserted round picks up when a player returns, with the newcomers in it", () => {
+    let room = playing();
+    referee.join(room, at("d", 10, only("d")), "Dee");
+    let here = only("a", "d");
+    referee.join(room, at("a", 20, here), "a");
+    expect(view(room, at("a", 20, here)).state.phase).toBe("playing");
+    expect(room.seats.map((s) => s.waiting)).toEqual([false, false, false, false]);
+  });
+
+  test("changing the rules of a deserted round clears it away", () => {
+    let room = playing();
+    let here = only("d");
+    referee.join(room, at("d", 10, here), "Dee");
+    referee.setRules(room, at("d", 20, here), { size: 6 });
+    expect([room.phase, room.size, room.seats.length]).toEqual(["lobby", 6, 1]);
+  });
+
+  test("a game left for long enough starts afresh, even for its own players", () => {
+    let room = playing();
+    referee.join(room, at("a", ABANDONED_MS, only("a")), "a");
+    expect(room.phase).toBe("playing");
+    referee.join(room, at("a", 2 * ABANDONED_MS + 1, only("a", "b")), "a");
+    expect(room.phase).toBe("playing");
+    referee.join(room, at("a", 4 * ABANDONED_MS, only("a")), "a");
+    expect([room.phase, room.seats.length]).toEqual(["lobby", 1]);
+  });
+
+  test("games saved by older versions still open", () => {
+    let { claims, minLength, size, ...old } = playing();
+    let saved = { ...old, moves: [{ player: 0, word: "cat", points: 5 }] };
+    let room = readRoom(JSON.stringify(saved), 0);
+    expect(room.moves[0]).toEqual({ player: 0, word: "cat", points: 5, best: 5, tied: [], beaten: [] });
+    expect([room.claims, room.minLength, room.size]).toEqual([[], 4, 5]);
+    expect(readRoom("nonsense", 0).phase).toBe("lobby");
   });
 });

@@ -159,6 +159,7 @@
     <p>Looking for game {$code}…</p>
   {:else if !me}
     <h1>Join game {$code}</h1>
+    {#if inPlay}<p>They've started, but you can jump right in.</p>{/if}
     <form on:submit|preventDefault={submitJoin}>
       <label for="name">Your name</label>
       <input id="name" bind:value={name} maxlength="14" autocomplete="off" required />
@@ -188,7 +189,12 @@
         </div>
       {/each}
     </header>
-    <p><strong>{$game.bagCount}</strong> left to fall · {$game.minLength}+ letter words</p>
+    <p>
+      <strong>{$game.bagCount}</strong> left to fall · {$game.minLength}+ letters ·
+      <button class="link" on:click={share} title="Invite someone">
+        {copied ? "Link copied" : `Game ${$code}`}
+      </button>
+    </p>
     {#if $game.phase == "countdown"}
       <div class="count" aria-live="assertive">{count}</div>
     {:else}
@@ -216,9 +222,9 @@
         </div>
       {/if}
     {/if}
-    {#if me.waiting}<p>You're watching. You'll be in the next round.</p>{/if}
     {#if $game.phase != "countdown"}
       <WordHistory moves={[...$game.moves].reverse()} {players} />
+      <button class="link" on:click={closeGame}>Leave game</button>
     {/if}
   {:else}
     {#if $game.phase == "over"}
@@ -238,6 +244,9 @@
       {#if arriving.length}
         <p>In the next round: {arriving.map((s) => s.player.name).join(", ")}</p>
       {/if}
+      <button class="quiet" on:click={share}>
+        {copied ? "Link copied" : `Invite someone to game ${$code}`}
+      </button>
     {:else}
       <p>Game code</p>
       <h1 class="big-code">{$code}</h1>
@@ -245,7 +254,7 @@
         {copied ? "Link copied" : "Share link"}
       </button>
       <div class="columns" class:many={players.length > 4}>
-        {#each seated as { player, seat } (seat)}
+        {#each seated.filter((s) => s.player.connected) as { player, seat } (seat)}
           <section style:--player="var(--p{seat})">
             <h2>{player.name}</h2>
           </section>
@@ -320,6 +329,7 @@
   #code { font: inherit; font-size: 1.75rem; width: 3.5em; text-align: center; text-transform: uppercase; padding: 8px; border: 1px solid; border-radius: 8px; }
   .big-code { font-size: 5rem; line-height: 1; margin: 0; }
   .link { background: none; border: none; text-decoration: underline; font-size: 1rem; }
+  p .link { padding: 0; font: inherit; }
   #name { font: inherit; font-size: 1.25rem; padding: 12px; border: 1px solid; border-radius: 8px; }
   fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 8px; width: min(100%, 340px); }
   legend { margin: 0 auto 8px; }

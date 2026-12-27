@@ -32,6 +32,8 @@ const COUNTDOWN_MS = 3000;
    word sweep across meanwhile. */
 export const CLASH_MS = 800;
 const MAX_NAME = 14;
+/* A game with nobody in it for this long is forgotten */
+export const ABANDONED_MS = 30 * 60 * 1000;
 
 export type Seat = {
   token: string;
@@ -83,6 +85,26 @@ export function newRoom(now: number): Room {
   };
 }
 
+/* Games saved by an older version may lack newer fields. Without them the
+   screens crash, so anything added to Room, Seat or Move needs a default. */
+export function readRoom(saved: string, now: number): Room {
+  let blank = newRoom(now);
+  try {
+    let read: Room = { ...blank, ...JSON.parse(saved) };
+    read.seats = read.seats.map((s) => ({
+      ...{ score: 0, stuck: false, shuffle: false, waiting: false },
+      ...s,
+    }));
+    read.moves = read.moves.map((m) => ({
+      ...{ best: m.points, tied: [], beaten: [] },
+      ...m,
+    }));
+    return read;
+  } catch {
+    return blank;
+  }
+}
+
 export function phaseAt(room: Room, now: number): Phase {
   return room.phase == "countdown" && now >= room.startAt ? "playing" : room.phase;
 }
@@ -92,9 +114,18 @@ function seatsHeld(room: Room, here: Set<string>) {
   return room.seats.filter((s) => !s.waiting || here.has(s.token));
 }
 
+/* A round under way that every one of its players has left */
+function deserted(room: Room, here: Set<string>) {
+  return (
+    (room.phase == "countdown" || room.phase == "playing") &&
+    !room.seats.some((s) => !s.waiting && here.has(s.token))
+  );
+}
+
 export function view(room: Room, { token, here, now }: Context) {
   let seats = seatsHeld(room, here);
-  let phase = phaseAt(room, now);
+  // It picks up again if any of them come back
+  let phase = deserted(room, here) ? "lobby" : phaseAt(room, now);
   let state: GameState = {
     phase,
     ended: room.ended,
@@ -169,8 +200,35 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
       if (c.due <= now) award(room, c);
     }
   }
-  const midGame = (room: Room) =>
-    room.phase == "countdown" || room.phase == "playing";
+  const midGame = (room: Room, ctx: Context) =>
+    (room.phase == "countdown" || room.phase == "playing") &&
+    !deserted(room, ctx.here);
+
+  /* Back to the lobby, with whoever's still here */
+  function reset(room: Room, ctx: Context) {
+    room.seats = room.seats.filter((s) => ctx.here.has(s.token));
+    for (let s of room.seats) s.waiting = true;
+    room.phase = "lobby";
+    room.ended = null;
+    room.board = [];
+    room.bag = [];
+    room.moves = [];
+    room.claims = [];
+  }
+
+  const newTiles = (room: Room, count: number): Tile[] =>
+    Array.from({ length: count }, () => ({
+      id: room.nextId++,
+      letter: letters[Math.floor(Math.random() * letters.length)],
+    }));
+
+  /* Bring latecomers into the round, with the extra letters a bigger group gets */
+  function dealIn(room: Room) {
+    let before = tilesFor(inRound(room).length, room.size);
+    for (let s of room.seats) s.waiting = false;
+    let after = tilesFor(room.seats.length, room.size);
+    room.bag.push(...newTiles(room, after - before));
+  }
 
   /* No words left? Stir the board while the bag lasts, otherwise it's over. */
   function settle(room: Room) {
@@ -199,21 +257,28 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
   }
 
   function join(room: Room, ctx: Context, name: string): Refusal {
+    let alone = ![...ctx.here].some((token) => token != ctx.token);
+    let forgotten = alone && ctx.now - room.updated > ABANDONED_MS;
     refresh(room, ctx);
+    if (forgotten) reset(room, ctx);
+    let cleanName = name.trim().slice(0, MAX_NAME) || "Player";
     let old = room.seats.find((s) => s.token == ctx.token);
-    if (!old && room.seats.length >= MAX_PLAYERS && !midGame(room)) {
+    if (!old) {
+      // Someone back in a new tab or on another device gets their seat back
+      old = room.seats.find(
+        (s) => !ctx.here.has(s.token) && s.name.toLowerCase() == cleanName.toLowerCase()
+      );
+      if (old) old.token = ctx.token;
+    }
+    if (!old && room.seats.length >= MAX_PLAYERS && !midGame(room, ctx)) {
       // Make room by clearing out people who left, and their last results
       if (room.seats.some((s) => !ctx.here.has(s.token))) {
-        room.seats = room.seats.filter((s) => ctx.here.has(s.token));
-        for (let s of room.seats) s.waiting = true;
-        room.phase = "lobby";
-        room.moves = [];
+        reset(room, ctx);
       }
     }
     if (!old && room.seats.length >= MAX_PLAYERS) {
       return `All ${MAX_PLAYERS} seats are taken`;
     }
-    let cleanName = name.trim().slice(0, MAX_NAME) || "Player";
     if (old) {
       old.name = cleanName;
     } else {
@@ -226,12 +291,13 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
         waiting: true,
       });
     }
+    if (midGame(room, ctx)) dealIn(room);
     return null;
   }
 
   function start(room: Room, ctx: Context): Refusal {
     refresh(room, ctx);
-    if (midGame(room)) return null;
+    if (midGame(room, ctx)) return null;
     let seats = room.seats.filter((s) => ctx.here.has(s.token));
     if (seats.length < 2) return "You need at least two players";
     for (let s of seats) {
@@ -247,10 +313,7 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
     room.phase = "countdown";
     room.startAt = ctx.now + COUNTDOWN_MS;
     do {
-      let tiles = Array.from({ length: tilesFor(seats.length, room.size) }, () => ({
-        id: room.nextId++,
-        letter: letters[Math.floor(Math.random() * letters.length)],
-      }));
+      let tiles = newTiles(room, tilesFor(seats.length, room.size));
       room.board = tiles.slice(0, room.size ** 2);
       room.bag = tiles.slice(room.size ** 2);
     } while (!playable(room, room.board));
@@ -336,7 +399,8 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
     { minLength, size }: Partial<Pick<Room, "minLength" | "size">>
   ): Refusal {
     refresh(room, ctx);
-    if (midGame(room)) return null;
+    if (midGame(room, ctx)) return null;
+    if (deserted(room, ctx.here)) reset(room, ctx);
     if (minLength && WORD_LENGTHS.includes(minLength)) room.minLength = minLength;
     if (size && BOARD_SIZES.includes(size)) room.size = size;
     return null;

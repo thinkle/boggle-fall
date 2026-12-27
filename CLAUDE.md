@@ -26,7 +26,10 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
   - `connection.ts`: the only file that knows about Firebase.
   - `Versus.svelte`, `VersusBoard.svelte`: screens.
 - There's no game server. Each browser runs `room.ts` inside a Realtime Database transaction, and a
-  game is one JSON string at `rooms/<code>/game`. New fields need a default in `readRoom`.
+  game is one JSON string at `rooms/<code>/game`. New fields need a default in `readRoom`
+  (`room.ts`), or old saved games crash the page to a blank screen.
+- People can join mid-round and play at once. If everyone in a round has left, the rest see a lobby.
+- `rescue.js` is put into both pages: it refetches a page whose files a deploy has replaced.
 - A word is held for `CLASH_MS` before it scores, so a better one can steal its letters.
 - To try it locally without touching live games: `firebase emulators:start --only database`, then
   `VITE_EMULATOR=1 npm run dev`.

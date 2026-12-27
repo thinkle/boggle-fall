@@ -29,7 +29,7 @@ export type Player = {
   stuck: boolean;
   shuffle: boolean; // has asked for a shuffle
   connected: boolean;
-  waiting: boolean; // not in this round: in the lobby, or arrived late
+  waiting: boolean; // not in a round: in the lobby, or arrived after one ended
 };
 export type Move = {
   player: number;

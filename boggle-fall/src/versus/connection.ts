@@ -17,8 +17,16 @@ import { writable } from "svelte/store";
 import { ALL_CODES, parseCode } from "./codes";
 import { dictionary, score } from "./dictionary";
 import { isRude } from "./names";
-import { createReferee, newRoom, view, type Context, type Room } from "./room";
-import { DEFAULT_LENGTH, DEFAULT_SIZE, type GameState } from "./rules";
+import {
+  ABANDONED_MS,
+  createReferee,
+  newRoom,
+  readRoom,
+  view,
+  type Context,
+  type Room,
+} from "./room";
+import type { GameState } from "./rules";
 
 const app = initializeApp({
   // Not secrets: these only say which project to talk to
@@ -34,8 +42,6 @@ if (import.meta.env.VITE_EMULATOR) {
 }
 
 const MAX_ATTEMPTS = 8;
-// Nobody connected and nothing happening for this long: the code can be reused
-const ABANDONED_MS = 30 * 60 * 1000;
 
 export const code = writable<string | null>(null);
 export const game = writable<GameState | null>(null);
@@ -63,18 +69,23 @@ let current: string | null = null; // the open game's code
 let joined: { name: string } | null = null;
 let room: Room | null = null;
 let here = new Set<string>();
+let hereKnown = false; // until then, everyone looks like they've left
 let tracingTokens: Record<string, boolean> = {};
 let stopListening: (() => void)[] = [];
 let countdownTimer: ReturnType<typeof setTimeout>;
 let claimTimer: ReturnType<typeof setTimeout>;
 
 const at = (path: string) => ref(db, `rooms/${current}/${path}`);
-const context = (): Context => ({ token, here, now: now() });
+const context = (): Context => ({
+  token,
+  here: joined ? new Set(here).add(token) : here,
+  now: now(),
+});
 
 function show() {
   clearTimeout(countdownTimer);
   clearTimeout(claimTimer);
-  if (!room) return;
+  if (!room || !hereKnown) return;
   let { state, you: seat, tokens } = view(room, context());
   // Checked here too, because the database can't check names itself
   state.players.forEach((p, i) => {
@@ -101,15 +112,6 @@ async function settleClaims() {
   show(); // sets the next timer if there's still something to settle
 }
 
-/* Games saved by an older version may lack the newer settings */
-function readRoom(saved: string): Room {
-  let read: Room = JSON.parse(saved);
-  read.minLength ??= DEFAULT_LENGTH;
-  read.size ??= DEFAULT_SIZE;
-  read.claims ??= [];
-  return read;
-}
-
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /* Apply a change to the game, retrying on fresh data if someone beat us to it.
@@ -124,7 +126,7 @@ async function act(change: (room: Room) => string | null) {
         (saved: string | null) => {
           refused = null;
           if (saved === null) return null; // not loaded yet: Firebase will retry
-          let next = readRoom(saved);
+          let next = readRoom(saved, now());
           refused = change(next);
           return refused !== null ? undefined : JSON.stringify(next);
         },
@@ -153,14 +155,13 @@ function markPresent(where: DatabaseReference) {
 
 let seating = false;
 async function takeSeat() {
-  if (!joined || !current || seating) return;
+  if (!joined || !current || !hereKnown || seating) return;
   let asked = joined;
   seating = true;
   try {
     onDisconnect(at(`tracing/${token}`)).remove();
     await markPresent(at(`here/${token}`));
     if (joined != asked) return; // they've since left or moved to another game
-    here = new Set(here).add(token);
     let refused = await act((r) => referee.join(r, context(), asked.name));
     if (refused && joined == asked) joined = null;
   } finally {
@@ -196,6 +197,7 @@ function forget() {
   }
   current = joined = room = null;
   here = new Set();
+  hereKnown = false;
   tracingTokens = {};
   code.set(null);
   game.set(null);
@@ -211,13 +213,15 @@ export function openGame(wanted: string) {
   code.set(wanted);
   let remembered = JSON.parse(sessionStorage.getItem("versus-join") || "null");
   if (remembered?.code == wanted) {
-    joined = remembered;
-    if (connected) takeSeat();
+    joined = remembered; // and sit down once we know who else is here
   }
   stopListening = [
     onValue(at("here"), (s) => {
       here = new Set(Object.keys(s.val() || {}));
+      let first = !hereKnown;
+      hereKnown = true;
       show();
+      if (first && connected) takeSeat();
     }),
     onValue(at("tracing"), (s) => {
       tracingTokens = s.val() || {};
@@ -229,7 +233,7 @@ export function openGame(wanted: string) {
         reject(`There's no game called ${wanted}`);
         return;
       }
-      room = readRoom(s.val());
+      room = readRoom(s.val(), now());
       show();
       keepSeat();
     }),
