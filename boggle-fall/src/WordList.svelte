@@ -40,7 +40,10 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    max-width: calc(100vw - 16px);    
+    box-sizing: border-box;
+    max-width: calc(100vw - 16px);
+    /* The bonus sits outside the score's circle, so leave it room */
+    padding-right: 32px;
     flex-direction: row;
     gap: 2px;
     justify-content: start;
