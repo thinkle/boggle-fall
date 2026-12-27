@@ -1,5 +1,6 @@
 /* Shared-board rules for head-to-head play. Pure: no DOM, network or stores,
    so they can be tested on their own. */
+import { joinIslands } from "../endgame";
 
 export const BOARD_SIZES = [5, 6, 7, 8, 10]; // letters along each side
 export const DEFAULT_SIZE = 5;
@@ -130,7 +131,8 @@ export function toWord(tiles: Tile[]) {
   return tiles.map((t) => t.letter).join("");
 }
 
-/* Remove tiles; what's above falls, and the bag refills from the top. */
+/* Remove tiles; what's above falls, and the bag refills from the top. Once it's
+   empty, islands slide together. */
 export function removeTiles(board: Board, ids: number[], bag: Tile[]) {
   let size = sizeOf(board);
   let next: Board = Array(board.length).fill(null);
@@ -148,7 +150,7 @@ export function removeTiles(board: Board, ids: number[], bag: Tile[]) {
       next[row * size + col] = rest.shift() || null;
     }
   }
-  return { board: next, bag: rest };
+  return { board: joinIslands(next, size, (tile) => !tile), bag: rest };
 }
 
 /* Depth-first walk of every path, pruned by `keep`. Stops when `done`. */
@@ -186,6 +188,19 @@ export function findAnyWord(board: Board, dict: Dictionary, minLength: number) {
     board,
     (w) => dict.prefixes.has(w),
     (w) => w.length >= minLength && dict.words.has(w)
+  );
+}
+
+/* Whether there are at least `count` different words to choose from. */
+export function hasWords(board: Board, dict: Dictionary, minLength: number, count: number) {
+  let found = new Set<string>();
+  return !!search(
+    board,
+    (w) => dict.prefixes.has(w),
+    (w) => {
+      if (w.length >= minLength && dict.words.has(w)) found.add(w);
+      return found.size >= count;
+    }
   );
 }
 

@@ -93,8 +93,9 @@
     </p>
     {#if limited}
       <p>
-        When the letters run out, nothing new falls. The game ends when there
-        are no words left, so make every letter count.
+        When the letters run out, nothing new falls, and islands slide together.
+        If there are no words left, the board shuffles itself. The game ends
+        when shuffling can't make at least two words.
       </p>
     {:else if $mode == TIMED}
       <p>

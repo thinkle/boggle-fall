@@ -6,7 +6,8 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
 - Merging or pushing to `main` deploys the site and `database.rules.json` through
   `.github/workflows/deploy.yml`. Nobody needs a laptop or Firebase login.
 - Every push runs `npm test`, and a failure stops the deploy. The tests cover the head-to-head rules
-  (`src/versus/room.test.ts`) and solo's supply of letters (`src/stores.test.ts`), not the screens or
+  (`src/versus/room.test.ts`), solo's supply of letters (`src/stores.test.ts`) and the endgame
+  (`src/endgame.test.ts`), not the screens or
   Firebase. When you change a rule, change its test.
 - `src/wordList.test.ts` covers the word list.
 - Before pushing, run `npm ci && npm test && npm run build` in `boggle-fall/`.
@@ -18,6 +19,8 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
 - Games are limited by letters, always a whole number of boards, never by words. Solo also has endless
   and Two Minutes, where the letters never run out.
 - Solo: `src/App.svelte`, `src/stores.ts`, `src/words.ts`; scoring shared with head-to-head in `src/scoring.ts`.
+- Both modes share their endgame, `src/endgame.ts`: once the letters run out, islands slide together, and
+  a board with no words shuffles itself if that can offer at least two. Otherwise the game is over.
 - Both modes share their controls: `src/tracer.ts` (tap or drag to pick letters) and `src/Confirm.svelte`
   (the + and × buttons). Letting go of a drag submits in head-to-head and Two Minutes;
   the rest of solo waits for the +.

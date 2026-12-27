@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ABANDONED_MS, CLASH_MS, createReferee, newRoom, readRoom, view, type Room } from "./room";
-import { MAX_PLAYERS, findAnyWord, makeDictionary, tilesFor } from "./rules";
+import { MAX_PLAYERS, findAnyWord, hasWords, makeDictionary, tilesFor } from "./rules";
 
 const POINTS: Record<string, number> = {
   cat: 5, cats: 9, cast: 9, act: 5, dog: 6, dogs: 10, sat: 4,
@@ -117,6 +117,39 @@ describe("clashes", () => {
     referee.claim(room, at("a", 0), CAT);
     expect(referee.claim(room, at("b", CLASH_MS), CATS)).toBe("Too late!");
     expect(scores(room)).toEqual([5, 0, 0]);
+  });
+});
+
+describe("the endgame, with an empty bag", () => {
+  const board = (letters: string) =>
+    [...letters].map((l, i) => (l == "." ? null : { id: i + 1, letter: l }));
+  const show = (room: Room) => room.board.map((t) => t?.letter ?? ".").join("");
+
+  test("islands slide together", () => {
+    let room = { ...playing(""), size: 5 };
+    // Clearing "dog" from the middle column leaves two islands
+    room.board = board(".....".repeat(2) + "..d.." + "c.o.t" + "axg.s");
+    referee.claim(room, at("a", 0), [13, 18, 23]);
+    referee.tick(room, at("a", CLASH_MS));
+    expect(room.phase).toBe("playing");
+    let cols = [0, 1, 2, 3, 4].map((c) => !!room.board[20 + c]);
+    expect(cols).toEqual([true, true, true, false, false]);
+  });
+  test("a board with no words shuffles into a choice of two", () => {
+    let room = { ...playing(""), size: 4 };
+    room.board = board("...." + "d..." + "o..." + "gcta"); // c-t-a isn't a word, but cat and act are
+    referee.claim(room, at("a", 0), [5, 9, 13]);
+    referee.tick(room, at("a", CLASH_MS));
+    // Three in a row can only spell one of them at a time
+    expect(room).toMatchObject({ phase: "over", ended: "words" });
+
+    room = { ...playing(""), size: 4 };
+    room.board = board("d..." + "o..." + "gx.." + "scta");
+    referee.claim(room, at("a", 0), [1, 5, 9]);
+    referee.tick(room, at("a", CLASH_MS));
+    expect([room.phase, room.shuffles, room.agreed]).toEqual(["playing", 1, false]);
+    expect(hasWords(room.board, dictionary, 3, 2)).toBe(true);
+    expect([...show(room).replaceAll(".", "")].sort().join("")).toBe("acstx");
   });
 });
 

@@ -12,6 +12,8 @@
     areTouching,
     words,
     replaceLetter,
+    closeGaps,
+    shuffles,
     toLetters,
     bestCurrentScore,
     mode,
@@ -46,6 +48,7 @@
     for (let i = 0; i < $selected.length; i++) {
       replaceLetter($selected[i]);
     }
+    closeGaps();
     resetInput();
   }
 
@@ -56,6 +59,9 @@
     $selected = [];
     tracer.stop();
   }
+
+  // A shuffle breaks up whatever was picked
+  $: if ($shuffles) resetInput();
 
   let letterElements: {
     [key: number]: HTMLDivElement;

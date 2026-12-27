@@ -3,6 +3,7 @@
    letters the database lets one through and re-runs the other on the new board.
    No Firebase in here; every function edits the room it's given and returns a
    reason when the answer is no. */
+import { MIN_CHOICES, SHUFFLE_TRIES, shuffled } from "../endgame";
 import { letterbank } from "../letterbank";
 import {
   BOARD_SIZES,
@@ -12,6 +13,7 @@ import {
   WORD_LENGTHS,
   bestScore,
   findAnyWord,
+  hasWords,
   removeTiles,
   resolvePath,
   shuffleVotesNeeded,
@@ -158,15 +160,6 @@ export function view(room: Room, { token, here, now }: Context) {
   return { state, you: seat < 0 ? null : seat, tokens: seats.map((s) => s.token) };
 }
 
-function shuffle<T>(items: T[]): T[] {
-  let a = [...items];
-  for (let i = a.length - 1; i > 0; i--) {
-    let j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
 export function createReferee(dict: Dictionary, score: (word: string) => number) {
   const letters = letterbank.toLowerCase().replace(/[^a-z]/g, "");
   const inRound = (room: Room) => room.seats.filter((s) => !s.waiting);
@@ -181,12 +174,12 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
   }
 
   /* Swap letters around, and with the bag while it lasts. The gaps stay put.
-     False if no arrangement with a word in it turned up. */
-  function stir(room: Room, agreed: boolean) {
-    for (let i = 0; i < 50; i++) {
-      let pool = shuffle([...room.board.filter((t): t is Tile => !!t), ...room.bag]);
+     False if no arrangement with enough words in it turned up. */
+  function stir(room: Room, agreed: boolean, choices = 1) {
+    for (let i = 0; i < SHUFFLE_TRIES; i++) {
+      let pool = shuffled([...room.board.filter((t): t is Tile => !!t), ...room.bag]);
       let board = room.board.map((t) => t && (pool.pop() as Tile));
-      if (!playable(room, board)) continue;
+      if (!hasWords(board, dict, room.minLength, choices)) continue;
       room.board = board;
       room.bag = pool;
       room.shuffles++;
@@ -241,10 +234,10 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
     room.bag.push(...newTiles(room, after - before));
   }
 
-  /* No words left? Stir the board while the bag lasts, otherwise it's over. */
+  /* No words left? Stir the board. It's over once that can't give people a choice. */
   function settle(room: Room) {
     if (playable(room, room.board)) return;
-    if (!room.bag.length || !stir(room, false)) end(room, "words");
+    if (!stir(room, false, room.bag.length ? 1 : MIN_CHOICES)) end(room, "words");
   }
 
   /* Time's up for challengers: hand over the points and clear the letters */

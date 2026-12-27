@@ -1,9 +1,17 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import { bestCurrentScore, gameOver, letters, redeal, supply } from "./stores";
+  import {
+    applyShuffle,
+    bestCurrentScore,
+    findShuffle,
+    gameOver,
+    letters,
+    redeal,
+    supply,
+  } from "./stores";
   import type { Letter } from "./stores";
   import { letterTrees } from "./stores";
-  import { findMatchingWords, scoreWord } from "./words";
+  import { findMatchingWords, hasChoice, scoreWord } from "./words";
   import { soloOnly } from "./soloWords";
   import { TreeNode } from "./trees";
   let words: string[] = [];
@@ -120,15 +128,22 @@
   let bigWords: string[];
   $: bigWords = words.filter((w) => w.length > 5);
 
-  // Leave the last board up for a moment, so the end isn't a surprise
+  // Leave the board up for a moment, so a shuffle or the end isn't a surprise
+  const SHUFFLING_MS = 1500;
   const ENDING_MS = 2500;
+  let shuffling = false;
   let ending: ReturnType<typeof setTimeout>;
   $: noticeDeadBoard(words);
   function noticeDeadBoard(words: string[]) {
     clearTimeout(ending);
+    shuffling = false;
     if (words.length || $gameOver) return;
-    if ($supply > 0) redeal();
-    else ending = setTimeout(() => ($gameOver = true), ENDING_MS);
+    if ($supply > 0) return redeal();
+    let next = findShuffle(hasChoice);
+    shuffling = !!next;
+    ending = next
+      ? setTimeout(() => applyShuffle(next as Letter[]), SHUFFLING_MS)
+      : setTimeout(() => ($gameOver = true), ENDING_MS);
   }
   onDestroy(() => clearTimeout(ending));
 
@@ -160,7 +175,9 @@
   {#if $gameOver}
     <!-- nothing left to say -->
   {:else if words.length == 0}
-    <div class="ending" role="status">No more words!</div>
+    <div class="ending" role="status">
+      {shuffling ? "No words left. Shuffling!" : "No more words!"}
+    </div>
   {:else if allDone}
     <div class="pop-up">
       <button class="close" on:click={() => (allDone = false)}>&times;</button>

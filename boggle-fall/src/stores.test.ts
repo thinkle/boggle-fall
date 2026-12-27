@@ -66,6 +66,19 @@ test("a redeal changes the letters but not how many there are", () => {
   expect([onBoard(), get(game.supply)]).toEqual([25, 50]);
 });
 
+test("a shuffle moves the letters left, but not the gaps", () => {
+  game.changeMode("50 Letters");
+  while (onBoard() > 8) game.replaceLetter(board().filter((l) => l.letter)[0]);
+  let gaps = () => board().map((l) => !l.letter);
+  let ids = () => board().filter((l) => l.letter).map((l) => l.id).sort();
+  let before = [gaps(), ids()];
+  expect(game.findShuffle(() => false)).toBeNull();
+  game.selected.set([board().at(-1)!]);
+  game.applyShuffle(game.findShuffle(() => true)!);
+  expect([gaps(), ids()]).toEqual(before);
+  expect([get(game.selected), get(game.shuffles)]).toEqual([[], 1]);
+});
+
 test("the clock runs only in the timed mode, from the first letter", () => {
   game.startClock(1000);
   expect(game.tick(999999)).toBe(120000);

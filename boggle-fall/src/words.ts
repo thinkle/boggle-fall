@@ -1,4 +1,8 @@
 import wordList from "./wordsEn.txt?raw";
+import { MIN_CHOICES } from "./endgame";
+import { soloOnly } from "./soloWords";
+import { hasWords, makeDictionary, type Dictionary } from "./versus/rules";
+import type { Letter } from "./stores";
 import { computeLetterValues, getMultiplier, scoreWordWith } from "./scoring";
 let words = wordList.split("\n").map((line) => line.replace(/\s/g, ""));
 
@@ -68,4 +72,14 @@ export function findMatchingWords(stem: string, wordlist = null) {
       return matches;
     }
   }
+}
+
+/* Only needed at the end of a game, so it isn't built until then */
+let dictionary: Dictionary;
+
+/* Whether a shuffled board is worth playing. Like hints, it ignores rude words. */
+export function hasChoice(letters: Letter[]) {
+  dictionary ??= makeDictionary(words.filter((w) => w && !soloOnly.has(w)));
+  let board = letters.map((l) => (l.letter ? l : null));
+  return hasWords(board, dictionary, 2, MIN_CHOICES);
 }

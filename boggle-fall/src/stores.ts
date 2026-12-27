@@ -36,6 +36,7 @@ import { derived, get, writable } from "svelte/store";
 import type { Writable } from "svelte/store";
 import { TreeNode } from "./trees";
 import { PseudoRandomGenerator } from "./pseudorandom";
+import { SHUFFLE_TRIES, joinIslands, shuffled } from "./endgame";
 export { letterbank };
 export let prng = new PseudoRandomGenerator();
 
@@ -155,6 +156,33 @@ export function redeal() {
       l.letter ? { id: ++lastIndex, letter: getRandomLetter() } : l
     )
   );
+}
+
+/* Once a word is gone, slide any islands together */
+export function closeGaps() {
+  letters.update(($letters) => joinIslands($letters, rowSize, (l) => !l.letter));
+}
+
+/* An arrangement of the letters left on the board that passes `good`, if there
+   is one. The gaps stay where they are. */
+export function findShuffle(good: (letters: Letter[]) => boolean): Letter[] | null {
+  let $letters = get(letters);
+  let left = $letters.filter((l) => l.letter);
+  for (let i = 0; i < SHUFFLE_TRIES; i++) {
+    let pool = shuffled(left, () => prng.random());
+    let board = $letters.map((l) => (l.letter ? (pool.pop() as Letter) : l));
+    if (good(board)) return board;
+  }
+  return null;
+}
+
+/* Counts the shuffles, so the board knows to let go of a half-made word */
+export let shuffles = writable(0);
+
+export function applyShuffle(board: Letter[]) {
+  selected.set([]);
+  letters.set(board);
+  shuffles.update((n) => n + 1);
 }
 
 /* When the timed game ends, or 0 until its first letter is picked */
