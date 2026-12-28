@@ -35,7 +35,7 @@ import { letterbank } from "./letterbank";
 import { derived, get, writable } from "svelte/store";
 import type { Writable } from "svelte/store";
 import { boardText, type Step } from "./bouquet";
-import { PseudoRandomGenerator } from "./pseudorandom";
+import { PseudoRandomGenerator, generateDailySeed } from "./pseudorandom";
 import { SHUFFLE_TRIES, joinIslands, shuffled } from "./endgame";
 export { letterbank };
 export let prng = new PseudoRandomGenerator();
@@ -215,11 +215,27 @@ export function startGame(seed: number, seedMode: "daily" | "random") {
   round.update((n) => n + 1);
 }
 
+/* Once you've finished a board you can review it, so it's never dealt to you again */
+function isFinished(seed: number) {
+  return get(gameHistory).some((game) => game.seed === seed);
+}
+
+/* Today's board if you haven't finished it, then random ones for as long as you like */
+export function newGame() {
+  let today = generateDailySeed();
+  if (!isFinished(today)) return startGame(today, "daily");
+  let seed: number;
+  do seed = Math.floor(Math.random() * 100000000);
+  while (isFinished(seed));
+  startGame(seed, "random");
+}
+
 /* Changing how many letters there are only makes sense from the start, so
-   begin again on the same board */
+   begin again on the same board, unless you've finished it */
 export function changeMode(newMode: Mode) {
   mode.set(newMode);
-  startGame(prng.getSeed(), prng.mode);
+  if (isFinished(prng.getSeed())) newGame();
+  else startGame(prng.getSeed(), prng.mode);
 }
 
 function generateInitialLetters() {
@@ -291,3 +307,6 @@ export function recordStep() {
   let path = get(selected).map((l) => $letters.indexOf(l));
   steps.update(($steps) => [...$steps, { board: boardText($letters), path }]);
 }
+
+// The page's address says which board to deal, so reloading could bring back a finished one
+if (isFinished(prng.getSeed())) newGame();

@@ -10,19 +10,12 @@
     LETTER_LIMITS,
     mode,
     letters,
-    startGame,
+    newGame,
     steps,
   } from "./stores";
   import Review from "./Review.svelte";
   import { growBouquet, scoreWord } from "./words";
-  import { prng } from "./stores";
-  function newGame() {
-    startGame(Math.floor(Math.random() * 100000000), "random");
-  }
 
-  function replayGame() {
-    startGame(prng.getSeed(), "random");
-  }
 
   let reviewing = false;
   $: leftOver = $letters.filter((l) => l.letter).length;
@@ -51,7 +44,6 @@
   </p>
   {#if $bestGame}<h2>Your high score is {$bestGame.score}</h2>{/if}
   <button on:click={newGame}>New Game</button>
-  <button on:click={replayGame}>Replay</button>
   {#if $steps.length}
     <button on:click={() => (reviewing = true)}>Review my choices</button>
   {/if}

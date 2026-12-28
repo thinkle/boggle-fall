@@ -12,6 +12,7 @@ vi.stubGlobal("window", { location: { hash: "#r1" } });
 let game: typeof import("./stores");
 beforeEach(async () => {
   saved = { mode: "Seven Words" }; // retired
+  window.location.hash = "#r1";
   vi.resetModules();
   game = await import("./stores");
 });
@@ -107,4 +108,34 @@ test("each word is kept with the board it came from, until the next game", () =>
   expect(get(game.steps)).toEqual([{ board: start, path: [3, 4] }]);
   game.startGame(7, "random");
   expect(get(game.steps)).toEqual([]);
+});
+
+const finish = () =>
+  game.gameHistory.update((h) => [
+    ...h,
+    { words: [], score: 9, date: new Date(), mode: get(game.mode), seed: game.prng.getSeed() },
+  ]);
+
+test("today's board comes first, then random ones, and no finished board comes back", () => {
+  let seen = [game.prng.getSeed()];
+  for (let i = 0; i < 5; i++) {
+    finish();
+    game.newGame();
+    expect(game.prng.mode).toBe(i ? "random" : "daily");
+    expect(seen).not.toContain(game.prng.getSeed());
+    seen.push(game.prng.getSeed());
+  }
+});
+
+test("neither changing mode nor reloading brings back a finished board", async () => {
+  let first = game.prng.getSeed();
+  finish();
+  game.changeMode("50 Letters");
+  let second = game.prng.getSeed();
+  expect(second).not.toBe(first);
+  finish();
+  vi.resetModules();
+  game = await import("./stores"); // the address still names the second board
+  expect([first, second]).not.toContain(game.prng.getSeed());
+  expect([onBoard(), get(game.supply)]).toEqual([25, 25]);
 });
