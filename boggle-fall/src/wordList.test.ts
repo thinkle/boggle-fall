@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import rawWords from "./wordsEn.txt?raw";
 import rawReview from "./word_review.txt?raw";
 import { computeLetterValues } from "./scoring";
-import { SOLO_ONLY } from "./soloWords";
+import { familiar, isRareFind } from "./familiar";
+import { SOLO_ONLY, soloOnly } from "./soloWords";
 import { dictionary, whyNot } from "./versus/dictionary";
 
 const words = new Set(rawWords.split("\n").filter(Boolean));
@@ -11,7 +12,7 @@ const review = rawReview
   .filter(Boolean)
   .map((line) => line.split("\t"));
 const OUT = ["slur", "abbreviation", "not a word"];
-const REASONS = [...OUT, ...SOLO_ONLY, "added"];
+const REASONS = [...OUT, ...SOLO_ONLY, "added", "familiar", "rare"];
 
 describe("the word list", () => {
   it("matches the review (if not, npm run review-words)", () => {
@@ -50,6 +51,25 @@ describe("the word list", () => {
     for (const w of fine.split(" ")) {
       expect(dictionary.words.has(w), w).toBe(true);
     }
+  });
+
+  it("shows only words that count and aren't rude", () => {
+    expect([...familiar.words].filter((w) => !words.has(w) || soloOnly.has(w))).toEqual([]);
+    for (const [word, reason] of review) {
+      if (["added", "familiar"].includes(reason)) expect(familiar.words.has(word), word).toBe(true);
+      if (reason == "rare") expect(familiar.words.has(word), word).toBe(false);
+    }
+  });
+
+  it("knows rare words from familiar ones, plurals and all", () => {
+    for (const w of ["cats", "walked", "crowned", "thrush", "fjords", "trivet"]) {
+      expect(familiar.words.has(w), w).toBe(true);
+    }
+    for (const w of ["throstles", "deponents", "trunnel", "orcein"]) {
+      expect(isRareFind(w), w).toBe(true);
+      expect(dictionary.words.has(w), w).toBe(true);
+    }
+    expect(isRareFind("ass")).toBe(false);
   });
 
   it("still gives letters sensible values", () => {

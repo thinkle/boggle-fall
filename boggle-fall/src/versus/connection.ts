@@ -15,6 +15,7 @@ import {
 } from "firebase/database";
 import { readable, writable } from "svelte/store";
 import { PRIVATE_CODES, PUBLIC_CODES, parseCode } from "./codes";
+import { familiar } from "../familiar";
 import { dictionary, score } from "./dictionary";
 import { isRude } from "./names";
 import {
@@ -58,7 +59,7 @@ const token =
   Math.random().toString(36).slice(2) + Date.now().toString(36);
 sessionStorage.setItem("versus-token", token);
 
-const referee = createReferee(dictionary, score);
+const referee = createReferee(dictionary, score, familiar);
 const reject = (reason: string) => rejection.set({ reason });
 
 let clockOffset = 0;

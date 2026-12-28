@@ -1,8 +1,8 @@
 import wordList from "./wordsEn.txt?raw";
 import { gardener } from "./bouquet";
 import { MIN_CHOICES } from "./endgame";
-import { soloOnly } from "./soloWords";
-import { hasWords, makeDictionary, type Dictionary } from "./versus/rules";
+import { familiar } from "./familiar";
+import { hasWords } from "./versus/rules";
 import type { Letter } from "./stores";
 import { computeLetterValues, getMultiplier, scoreWordWith } from "./scoring";
 let words = wordList.split("\n").map((line) => line.replace(/\s/g, ""));
@@ -58,16 +58,11 @@ for (let i = 1; i < 25; i++) {
   console.log("Word of length", i, "multiplier=", getMultiplier(word));
 }
 
-/* Everything we'd show or suggest, so no rude words. Built when it's first needed. */
-let dictionary: Dictionary;
-const polite = () =>
-  (dictionary ??= makeDictionary(words.filter((w) => w && !soloOnly.has(w))));
-
 const MIN_LENGTH = 2;
-export const growBouquet = gardener(polite, MIN_LENGTH, scoreWord);
+export const growBouquet = gardener(() => familiar, MIN_LENGTH, scoreWord);
 
 /* Whether a shuffled board is worth playing */
 export function hasChoice(letters: Letter[]) {
   let board = letters.map((l) => (l.letter ? l : null));
-  return hasWords(board, polite(), MIN_LENGTH, MIN_CHOICES);
+  return hasWords(board, familiar, MIN_LENGTH, MIN_CHOICES);
 }

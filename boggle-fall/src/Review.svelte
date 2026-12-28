@@ -13,6 +13,7 @@
   import { createEventDispatcher, onDestroy } from "svelte";
   import Bouquet from "./Bouquet.svelte";
   import { GAP, samePath, type Grow, type Stem } from "./bouquet";
+  import { isRareFind } from "./familiar";
   import LetterBlock from "./lib/LetterBlock.svelte";
 
   export let steps: Reviewed[];
@@ -149,6 +150,7 @@
       {:else}
         #{rank} of {bouquet.words.length} words
       {/if}
+      {#if chosen && isRareFind(chosen.word)}· <b>Rare find!</b>{/if}
       {#if step.note}· {step.note}{/if}
     </p>
 

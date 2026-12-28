@@ -22,11 +22,11 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
   and Two Minutes, where the letters never run out.
 - Solo: `src/App.svelte`, `src/stores.ts`, `src/words.ts`; scoring shared with head-to-head in `src/scoring.ts`.
 - Both modes share their endgame, `src/endgame.ts`: once the letters run out, islands slide together, and
-  a board with no words shuffles itself if that can offer at least two. Otherwise the game is over.
+  a board with no familiar words (so no flowers) shuffles itself if that can offer at least two. Otherwise the game is over.
 - Both modes share their controls: `src/tracer.ts` (tap or drag to pick letters) and `src/Confirm.svelte`
   (the + and × buttons). Letting go of a drag submits in head-to-head and Two Minutes;
   the rest of solo waits for the +.
-- The bouquet (`src/bouquet.ts`, drawn by `Bouquet.svelte`) has a flower for every word on the board. It's
+- The bouquet (`src/bouquet.ts`, drawn by `Bouquet.svelte`) has a flower for every familiar word on the board. It's
   feedback, not a hint: during play (`LiveBouquet.svelte`) a word lights up only once it's been taken.
   `Review.svelte` steps back through a finished game in both modes. Solo keeps its boards in the `steps`
   store; head-to-head keeps one in each move, so a game's JSON must stay under the 60,000 the database allows.
@@ -60,5 +60,10 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
   - `vulgar`, `sexual`, `violent`: solo only (`src/soloWords.ts`). Head-to-head answers "Clean mode!",
     and solo's hints never suggest them. Head-to-head is prudish because students play it: body parts
     and words with a second, clean meaning (ass, cock) are solo only too.
-  - `added`: a real word the original list lacked.
+  - `added`: a real word the original list lacked. These count as familiar.
+  - `familiar`, `rare`: overrules the cutoff below, for a word already in the list. Three-letter words were
+    sorted by hand, since many double as abbreviations and names, which skews their frequencies.
+- `src/familiar.txt` is the words most people know: Foggle's answers, plus any word at or above `CUTOFF` in
+  `reviewWords.mjs`. It decides the flowers, the "best word", hints, and when a board is finished; any other
+  word still scores. `npm run review-words` rebuilds it from `src/word_frequencies.txt`.
 - Words for who people are (gay, lesbian, queer, bisexual) count in both. So do obscure real words.

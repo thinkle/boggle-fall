@@ -44,7 +44,7 @@
     let points = scoreWord(wordString);
     lastScore = points;
     $score += points;
-    lastScoreGap = $bestCurrentScore - points;
+    lastScoreGap = Math.max(0, $bestCurrentScore - points); // a rare word can beat the best
     lastWord = wordString;
     $words = [...$words, $selected];
     for (let i = 0; i < $selected.length; i++) {

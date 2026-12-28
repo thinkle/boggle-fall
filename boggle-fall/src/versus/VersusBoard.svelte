@@ -79,7 +79,7 @@
       );
     }
     if (s.shuffles > seenShuffles) {
-      say(s.agreed ? "Shuffled!" : "No words left. Shuffled!");
+      say(s.agreed ? "Shuffled!" : "No flowers left. Shuffled!");
     }
     seenMoves = s.moves.length;
     seenShuffles = s.shuffles;

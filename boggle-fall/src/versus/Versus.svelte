@@ -257,7 +257,7 @@
       <VersusBoard state={$game} seat={$you ?? 0} watching={me.waiting || ending} />
       {#if ending}
         <p class="ended" role="status">
-          {$game.ended == "words" ? "No words left!" : "Everyone's stuck!"}
+          {$game.ended == "words" ? "No flowers left!" : "Everyone's stuck!"}
         </p>
       {:else if !me.waiting}
         <div class="votes">

@@ -27,6 +27,8 @@
   let bigWords: string[];
   $: bigWords = words.filter((w) => w.length > 5);
 
+  // No flowers means no words most people know. A rare one might be left, but nobody
+  // should have to hunt for it.
   // Leave the board up for a moment, so a shuffle or the end isn't a surprise
   const SHUFFLING_MS = 1500;
   const ENDING_MS = 2500;
@@ -75,7 +77,7 @@
     <!-- nothing left to say -->
   {:else if words.length == 0}
     <div class="ending" role="status">
-      {shuffling ? "No words left. Shuffling!" : "No more words!"}
+      {shuffling ? "No flowers left. Shuffling!" : "No flowers left!"}
     </div>
   {:else if allDone}
     <div class="pop-up">

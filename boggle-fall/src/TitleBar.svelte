@@ -87,8 +87,8 @@
     {#if limited}
       <p>
         When the letters run out, nothing new falls, and islands slide together.
-        If there are no words left, the board shuffles itself. The game ends
-        when shuffling can't make at least two words.
+        If there are no flowers left, the board shuffles itself. The game ends
+        when shuffling can't make at least two.
       </p>
     {:else if $mode == TIMED}
       <p>
@@ -98,8 +98,9 @@
     {/if}
     <h2>The bouquet</h2>
     <p>
-      Every flower is a word on the board. The bigger the flower, the higher
-      scoring the word. The longer the stem, the longer the word.
+      Every flower is a word on the board that most people know. The bigger the
+      flower, the higher scoring the word. The longer the stem, the longer the
+      word. Rarer words don't get a flower until you find them, but they count.
     </p>
     <p>
       When you take a word, its flower lights up. Once the game is over, you can

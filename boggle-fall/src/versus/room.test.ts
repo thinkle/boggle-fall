@@ -404,3 +404,26 @@ describe("public games", () => {
     expect(readRoom(JSON.stringify(old), 0).open).toBe(false);
   });
 });
+
+describe("rare words", () => {
+  // Everything counts, but only "dog" is familiar
+  const strict = createReferee(dictionary, (w) => POINTS[w], makeDictionary(["dog"]));
+  test("they score in full, and can be the best word there was", () => {
+    let room = playing();
+    strict.claim(room, at("a", 0), CATS);
+    strict.tick(room, at("a", CLASH_MS));
+    expect(room.moves[0]).toMatchObject({ word: "cats", points: 9, best: 9 });
+  });
+  test("the best word is a familiar one unless someone beats it", () => {
+    let room = playing();
+    strict.claim(room, at("a", 0), CAT);
+    expect(room.claims[0].best).toBe(6); // dog
+  });
+  test("the round ends when only rare words are left", () => {
+    let room = { ...playing(""), bag: [] };
+    strict.claim(room, at("a", 0), DOG);
+    strict.tick(room, at("a", CLASH_MS));
+    expect(findAnyWord(room.board, dictionary, 3)).not.toBeNull();
+    expect(room.phase).toBe("over");
+  });
+});
