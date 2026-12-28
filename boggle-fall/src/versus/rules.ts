@@ -5,6 +5,7 @@ import { joinIslands } from "../endgame";
 export const BOARD_SIZES = [5, 6, 7, 8, 10]; // letters along each side
 export const DEFAULT_SIZE = 5;
 export const MAX_PLAYERS = 16;
+export const PUBLIC_PLAYERS = 8; // strangers spill into another game beyond this
 export const WORD_LENGTHS = [3, 4, 5]; // choices for the shortest word allowed
 export const DEFAULT_LENGTH = 4;
 
@@ -72,6 +73,7 @@ export type Ending = "words" | "stuck";
 export type Phase = "lobby" | "countdown" | "playing" | "over";
 
 export type GameState = {
+  open: boolean; // anyone can be sent here to play
   phase: Phase;
   ended: Ending | null; // why the last round finished
   minLength: number;

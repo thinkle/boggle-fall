@@ -10,6 +10,7 @@ import {
   DEFAULT_LENGTH,
   DEFAULT_SIZE,
   MAX_PLAYERS,
+  PUBLIC_PLAYERS,
   WORD_LENGTHS,
   bestScore,
   findAnyWord,
@@ -50,6 +51,7 @@ export type Seat = {
   votes: Votes;
 };
 export type Room = {
+  open: boolean; // a public game, for playing with strangers
   phase: Phase;
   ended: Ending | null;
   minLength: number; // these two are set by the votes when a round starts
@@ -72,8 +74,9 @@ export type Context = {
 };
 type Refusal = string | null; // "" is a no that needs no explaining
 
-export function newRoom(now: number): Room {
+export function newRoom(now: number, open = false): Room {
   return {
+    open,
     phase: "lobby",
     ended: null,
     minLength: DEFAULT_LENGTH,
@@ -140,6 +143,7 @@ export function view(room: Room, { token, here, now }: Context) {
   let phase = deserted(room, here) ? "lobby" : phaseAt(room, now);
   let between = phase == "lobby" || phase == "over";
   let state: GameState = {
+    open: room.open,
     phase,
     ended: room.ended,
     minLength: between ? favored(room, here, "minLength") : room.minLength,
@@ -158,6 +162,21 @@ export function view(room: Room, { token, here, now }: Context) {
   };
   let seat = seats.findIndex((s) => s.token == token);
   return { state, you: seat < 0 ? null : seat, tokens: seats.map((s) => s.token) };
+}
+
+/* Where to send someone who'll play with anyone: the busiest public game with space,
+   or the first empty one, so that people arriving together end up together. Takes
+   the public games in order and gives back a position, or -1 if they're all full. */
+export function pickPublic(games: { room: Room | null; people: number }[]) {
+  let best = -1;
+  games.forEach(({ room, people }, i) => {
+    if (people >= PUBLIC_PLAYERS) return;
+    if (people && !room?.open) return; // someone's own game
+    let underWay = room?.phase == "countdown" || room?.phase == "playing";
+    if (people && underWay && room && room.seats.length >= MAX_PLAYERS) return;
+    if (best < 0 || people > games[best].people) best = i;
+  });
+  return best;
 }
 
 export function createReferee(dict: Dictionary, score: (word: string) => number) {
@@ -262,13 +281,19 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
 
   function join(room: Room, ctx: Context, name: string): Refusal {
     let alone = ![...ctx.here].some((token) => token != ctx.token);
-    let forgotten = alone && ctx.now - room.updated > ABANDONED_MS;
+    // Strangers have no use for the last lot's round, unless this is one of them reloading
+    let theirs = room.open && !room.seats.some((s) => s.token == ctx.token);
+    let forgotten = alone && (theirs || ctx.now - room.updated > ABANDONED_MS);
     refresh(room, ctx);
-    if (forgotten) reset(room, ctx);
+    if (forgotten) {
+      reset(room, ctx);
+      if (theirs) Object.assign(room, { minLength: DEFAULT_LENGTH, size: DEFAULT_SIZE });
+    }
     let cleanName = name.trim().slice(0, MAX_NAME) || "Player";
     let old = room.seats.find((s) => s.token == ctx.token);
-    if (!old) {
-      // Someone back in a new tab or on another device gets their seat back
+    if (!old && !room.open) {
+      // Someone back in a new tab or on another device gets their seat back.
+      // In a public game, it could be a stranger with the same name.
       old = room.seats.find(
         (s) => !ctx.here.has(s.token) && s.name.toLowerCase() == cleanName.toLowerCase()
       );

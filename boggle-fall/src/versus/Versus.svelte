@@ -8,6 +8,8 @@
     join,
     newGame,
     online,
+    playAnyone,
+    publicCount,
     rejection,
     setShuffle,
     setStuck,
@@ -48,9 +50,19 @@
     starting = false;
   }
 
+  async function submitAnyone() {
+    badCode = false;
+    starting = true;
+    try {
+      await playAnyone();
+    } finally {
+      starting = false;
+    }
+  }
+
   let copied = false;
   async function share() {
-    let link = { title: "Letterdrop", text: `Join my game: ${$code}`, url: location.href };
+    let link = { title: "Letterdrop", text: $game?.open ? "Come and play" : `Join my game: ${$code}`, url: location.href };
     try {
       if (navigator.share) {
         await navigator.share(link);
@@ -113,6 +125,12 @@
         ? "You win!"
         : `${winners[0].player.name} wins!`;
 
+  // You might be off in another tab while you wait
+  $: document.title =
+    $game?.open && me && !inPlay && enough
+      ? "Someone's here! · Letterdrop"
+      : "Letterdrop: Head to Head";
+
   let count = 3;
   let ticker: ReturnType<typeof setInterval> | undefined;
   function runCountdown(phase: string | undefined) {
@@ -133,6 +151,12 @@
   {#if !$code}
     <h1>Letterdrop</h1>
     <button disabled={!$online || starting} on:click={submitNew}>Start a new game</button>
+    <div class="anyone">
+      <button disabled={!$online || starting} on:click={submitAnyone}>Play with anyone</button>
+      {#if $publicCount}
+        <p>{$publicCount} {$publicCount == 1 ? "person" : "people"} there now</p>
+      {/if}
+    </div>
     <form class="code" on:submit|preventDefault={submitCode}>
       <label for="code">Or join one with its code</label>
       <div>
@@ -159,15 +183,18 @@
     <h1>Letterdrop</h1>
     <p>Looking for game {$code}…</p>
   {:else if !me}
-    <h1>Join game {$code}</h1>
+    <h1>{$game.open ? "Play with anyone" : `Join game ${$code}`}</h1>
     {#if inPlay}<p>They've started, but you can jump right in.</p>{/if}
     <form on:submit|preventDefault={submitJoin}>
       <label for="name">Your name</label>
       <input id="name" bind:value={name} maxlength="14" autocomplete="off" required />
+      {#if $game.open}
+        <p class="hint">Strangers will see this, so don't use your full name.</p>
+      {/if}
       <button disabled={!$online}>Join</button>
       {#if $rejection}<p role="alert">{$rejection.reason}</p>{/if}
     </form>
-    <button class="link" on:click={closeGame}>Use a different code</button>
+    <button class="link" on:click={closeGame}>{$game.open ? "Back" : "Use a different code"}</button>
   {:else if inPlay}
     <header class:crowded>
       {#each scoreboard as { player, seat } (seat)}
@@ -193,7 +220,7 @@
     <p>
       <strong>{$game.bagCount}</strong> left to fall · {$game.minLength}+ letters ·
       <button class="link" on:click={share} title="Invite someone">
-        {copied ? "Link copied" : `Game ${$code}`}
+        {copied ? "Link copied" : $game.open ? "Public game" : `Game ${$code}`}
       </button>
     </p>
     {#if $game.phase == "countdown"}
@@ -246,13 +273,17 @@
         <p>In the next round: {arriving.map((s) => s.player.name).join(", ")}</p>
       {/if}
       <button class="quiet" on:click={share}>
-        {copied ? "Link copied" : `Invite someone to game ${$code}`}
+        {copied ? "Link copied" : $game.open ? "Invite a friend" : `Invite someone to game ${$code}`}
       </button>
     {:else}
-      <p>Game code</p>
-      <h1 class="big-code">{$code}</h1>
+      {#if $game.open}
+        <h1>Public game</h1>
+      {:else}
+        <p>Game code</p>
+        <h1 class="big-code">{$code}</h1>
+      {/if}
       <button class="quiet" on:click={share}>
-        {copied ? "Link copied" : "Share link"}
+        {copied ? "Link copied" : $game.open ? "Invite a friend" : "Share link"}
       </button>
       <div class="columns" class:many={players.length > 4}>
         {#each seated.filter((s) => s.player.connected) as { player, seat } (seat)}
@@ -300,9 +331,15 @@
       {$game.phase == "over" ? "Play again" : "Start"}
     </button>
     {#if !enough}
-      <p>Waiting for someone else to join. Up to {MAX_PLAYERS} can play.</p>
+      <p>
+        {$game.open
+          ? "Waiting for someone to turn up. Keep this page open."
+          : `Waiting for someone else to join. Up to ${MAX_PLAYERS} can play.`}
+      </p>
+    {:else if $game.open}
+      <p>Anyone can press start.</p>
     {/if}
-    <button class="link" on:click={closeGame}>Leave game {$code}</button>
+    <button class="link" on:click={closeGame}>{$game.open ? "Leave game" : `Leave game ${$code}`}</button>
   {/if}
 </div>
 
@@ -327,6 +364,8 @@
   p { margin: 0; text-align: center; max-width: 32ch; }
   .banner { font-weight: bold; }
   form { display: grid; gap: 12px; width: min(100%, 340px); }
+  .anyone { display: grid; gap: 6px; }
+  .hint { justify-self: center; }
   .code { justify-items: center; margin: 16px 0; }
   .code div { display: flex; gap: 8px; }
   #code { font: inherit; font-size: 1.75rem; width: 3.5em; text-align: center; text-transform: uppercase; padding: 8px; border: 1px solid; border-radius: 8px; }

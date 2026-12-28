@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { ABANDONED_MS, CLASH_MS, createReferee, newRoom, readRoom, view, type Room } from "./room";
-import { MAX_PLAYERS, findAnyWord, hasWords, makeDictionary, tilesFor } from "./rules";
+import { ABANDONED_MS, CLASH_MS, createReferee, newRoom, pickPublic, readRoom, view, type Room } from "./room";
+import { MAX_PLAYERS, PUBLIC_PLAYERS, findAnyWord, hasWords, makeDictionary, tilesFor } from "./rules";
 
 const POINTS: Record<string, number> = {
   cat: 5, cats: 9, cast: 9, act: 5, dog: 6, dogs: 10, sat: 4,
@@ -347,5 +347,48 @@ describe("voting on the settings", () => {
     expect([room.size, room.board.length]).toEqual([6, 36]);
     vote(room, "a", 8); // too late for this one
     expect(room.seats.map((s) => s.votes.size?.choice)).toEqual([6, 6, undefined]);
+  });
+});
+
+describe("public games", () => {
+  const open = (): Room => ({ ...newRoom(0, true) });
+  test("people go to the busiest game with space, or the first empty one", () => {
+    let game = (people: number, room: Room | null = open()) => ({ people, room });
+    expect(pickPublic([game(0, null), game(0, null)])).toBe(0);
+    expect(pickPublic([game(0), game(2), game(1)])).toBe(1);
+    expect(pickPublic([game(PUBLIC_PLAYERS), game(0)])).toBe(1);
+    expect(pickPublic([game(PUBLIC_PLAYERS)])).toBe(-1);
+  });
+  test("nobody is sent into someone's own game", () => {
+    expect(pickPublic([{ people: 2, room: newRoom(0) }, { people: 0, room: null }])).toBe(1);
+  });
+  test("nobody is sent to a round with no seats left", () => {
+    let full = { ...playing(), open: true };
+    full.seats = Array.from({ length: MAX_PLAYERS }, (_, i) => ({ ...full.seats[0], token: `t${i}` }));
+    expect(pickPublic([{ people: 2, room: full }, { people: 0, room: null }])).toBe(1);
+  });
+  test("someone arriving after everyone has left starts afresh", () => {
+    let room: Room = { ...playing(), open: true, phase: "over", ended: "words", minLength: 5 };
+    referee.join(room, at("new", 1, new Set(["new"])), "Tom");
+    expect(room.phase).toBe("lobby");
+    expect(room.seats.map((s) => s.name)).toEqual(["Tom"]);
+    expect(room.minLength).toBe(4);
+  });
+  test("reloading alone keeps your round", () => {
+    let room = { ...playing(), open: true };
+    room.seats[0].score = 7;
+    referee.join(room, at("a", 1, new Set(["a"])), "a");
+    expect(room.phase).toBe("playing");
+    expect(room.seats[0].score).toBe(7);
+  });
+  test("a stranger with the same name gets their own seat", () => {
+    let room = { ...playing(), open: true };
+    referee.join(room, at("new", 1, new Set(["b", "c", "new"])), "a");
+    expect(room.seats.length).toBe(4);
+    expect(room.seats[0].token).toBe("a");
+  });
+  test("games saved before public ones existed are private", () => {
+    let { open, ...old } = newRoom(0);
+    expect(readRoom(JSON.stringify(old), 0).open).toBe(false);
   });
 });

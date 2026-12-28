@@ -13,6 +13,8 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
 - Before pushing, run `npm ci && npm test && npm run build` in `boggle-fall/`.
   `npm run check` lists about 34 old type errors; add none in `src/versus`.
 - This repo is public: no secrets or personal files.
+- Pushing any other branch publishes a preview for 7 days; its address is in the workflow run's summary.
+  Previews share the live database, and `database.rules.json` changes only take effect on `main`.
 - `word-fall.netlify.app` only redirects here (`boggle-fall/netlify.toml`).
 
 ## Code
@@ -39,6 +41,8 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
 - People can join mid-round and play at once. If everyone in a round has left, the rest see a lobby.
 - `rescue.js` is put into both pages: it refetches a page whose files a deploy has replaced.
 - A word is held for `CLASH_MS` before it scores, so a better one can steal its letters.
+- "Play with anyone" sends people to one of the `PUBLIC_CODES` (`codes.ts`), rooms with `open` set.
+  `pickPublic` (`room.ts`) chooses which.
 - Player names go through `isRude` (`names.ts`) when joining and again when shown.
 - To try it locally without touching live games: `firebase emulators:start --only database`, then
   `VITE_EMULATOR=1 npm run dev`.
