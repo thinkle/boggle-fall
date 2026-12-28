@@ -10,18 +10,20 @@
   import { send, receive } from "./transition";
   import {
     selected,
-    letterTrees,
+    letters,
+    steps,
     words,
     score,
     toLetters,
     gameHistory,
     mode,
     gameOver,
-    hintMode,
     prng,
     round,
   } from "./stores";
-  import HintTree2D from "./HintTree2D.svelte";
+  import LiveBouquet from "./LiveBouquet.svelte";
+  import { boardText } from "./bouquet";
+  import { growBouquet } from "./words";
 
   function saveGame() {
     $gameHistory = [
@@ -46,12 +48,12 @@
   <div class="center" on:click|stopPropagation>
     {#if !$gameOver}
       {#key $round}<GameGrid />{/key}
-      {#if $hintMode != "none"}
-        <HintTree2D
-          stems={Array.from($letterTrees.values())}
-          selectedLetters={$selected}
-        />
-      {/if}
+      <LiveBouquet
+        board={boardText($letters)}
+        grow={growBouquet}
+        last={$steps.at(-1) ?? null}
+        color="#ff4488"
+      />
     {:else}
       <GameOver></GameOver>
     {/if}

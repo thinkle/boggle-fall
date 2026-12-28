@@ -1,7 +1,8 @@
 import wordList from "./wordsEn.txt?raw";
+import { gardener } from "./bouquet";
 import { MIN_CHOICES } from "./endgame";
-import { soloOnly } from "./soloWords";
-import { hasWords, makeDictionary, type Dictionary } from "./versus/rules";
+import { familiar } from "./familiar";
+import { hasWords } from "./versus/rules";
 import type { Letter } from "./stores";
 import { computeLetterValues, getMultiplier, scoreWordWith } from "./scoring";
 let words = wordList.split("\n").map((line) => line.replace(/\s/g, ""));
@@ -57,29 +58,11 @@ for (let i = 1; i < 25; i++) {
   console.log("Word of length", i, "multiplier=", getMultiplier(word));
 }
 
-let deadEnds = new Set();
+const MIN_LENGTH = 2;
+export const growBouquet = gardener(() => familiar, MIN_LENGTH, scoreWord);
 
-export function findMatchingWords(stem: string, wordlist = null) {
-  let ww = wordlist || words;
-  if (deadEnds.has(stem)) {
-    return null;
-  } else {
-    let matches = ww.filter((w) => w.substring(0, stem.length) == stem);
-    if (matches.length == 0) {
-      deadEnds.add(stem);
-      return null;
-    } else {
-      return matches;
-    }
-  }
-}
-
-/* Only needed at the end of a game, so it isn't built until then */
-let dictionary: Dictionary;
-
-/* Whether a shuffled board is worth playing. Like hints, it ignores rude words. */
+/* Whether a shuffled board is worth playing */
 export function hasChoice(letters: Letter[]) {
-  dictionary ??= makeDictionary(words.filter((w) => w && !soloOnly.has(w)));
   let board = letters.map((l) => (l.letter ? l : null));
-  return hasWords(board, dictionary, 2, MIN_CHOICES);
+  return hasWords(board, familiar, MIN_LENGTH, MIN_CHOICES);
 }

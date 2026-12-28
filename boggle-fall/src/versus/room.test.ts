@@ -42,6 +42,16 @@ describe("making a word", () => {
     expect(scores(room)).toEqual([5, 0, 0]);
     expect(room.board.some((t) => t && CAT.includes(t.id))).toBe(false);
   });
+  test("each one remembers the board it was found on, for the review", () => {
+    let room = playing();
+    referee.claim(room, at("a", 0), CAT);
+    referee.claim(room, at("b", 100), DOG); // before the first has fallen away
+    referee.tick(room, at("a", CLASH_MS + 100));
+    expect(room.moves.map(({ board, path }) => ({ board, path }))).toEqual([
+      { board: "catxsxdog", path: [0, 1, 2] },
+      { board: "catxsxdog", path: [6, 7, 8] },
+    ]);
+  });
   test("anyone can settle it, and only once", () => {
     let room = playing();
     referee.claim(room, at("a", 0), CAT);
@@ -289,7 +299,9 @@ describe("coming and going", () => {
     let { claims, minLength, size, ...old } = playing();
     let saved = { ...old, moves: [{ player: 0, word: "cat", points: 5 }] };
     let room = readRoom(JSON.stringify(saved), 0);
-    expect(room.moves[0]).toEqual({ player: 0, word: "cat", points: 5, best: 5, tied: [], beaten: [] });
+    expect(room.moves[0]).toEqual({
+      player: 0, word: "cat", points: 5, best: 5, tied: [], beaten: [], board: "", path: [],
+    });
     expect([room.claims, room.minLength, room.size]).toEqual([[], 4, 5]);
     expect(readRoom("nonsense", 0).phase).toBe("lobby");
   });
@@ -390,5 +402,28 @@ describe("public games", () => {
   test("games saved before public ones existed are private", () => {
     let { open, ...old } = newRoom(0);
     expect(readRoom(JSON.stringify(old), 0).open).toBe(false);
+  });
+});
+
+describe("rare words", () => {
+  // Everything counts, but only "dog" is familiar
+  const strict = createReferee(dictionary, (w) => POINTS[w], makeDictionary(["dog"]));
+  test("they score in full, and can be the best word there was", () => {
+    let room = playing();
+    strict.claim(room, at("a", 0), CATS);
+    strict.tick(room, at("a", CLASH_MS));
+    expect(room.moves[0]).toMatchObject({ word: "cats", points: 9, best: 9 });
+  });
+  test("the best word is a familiar one unless someone beats it", () => {
+    let room = playing();
+    strict.claim(room, at("a", 0), CAT);
+    expect(room.claims[0].best).toBe(6); // dog
+  });
+  test("the round ends when only rare words are left", () => {
+    let room = { ...playing(""), bag: [] };
+    strict.claim(room, at("a", 0), DOG);
+    strict.tick(room, at("a", CLASH_MS));
+    expect(findAnyWord(room.board, dictionary, 3)).not.toBeNull();
+    expect(room.phase).toBe("over");
   });
 });

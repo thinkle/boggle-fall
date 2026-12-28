@@ -10,18 +10,14 @@
     LETTER_LIMITS,
     mode,
     letters,
-    startGame,
+    newGame,
+    steps,
   } from "./stores";
-  import { scoreWord } from "./words";
-  import { prng } from "./stores";
-  function newGame() {
-    startGame(Math.floor(Math.random() * 100000000), "random");
-  }
+  import Review from "./Review.svelte";
+  import { growBouquet, scoreWord } from "./words";
 
-  function replayGame() {
-    startGame(prng.getSeed(), "random");
-  }
 
+  let reviewing = false;
   $: leftOver = $letters.filter((l) => l.letter).length;
 
   let scores: { [key: string]: number } = {};
@@ -48,12 +44,21 @@
   </p>
   {#if $bestGame}<h2>Your high score is {$bestGame.score}</h2>{/if}
   <button on:click={newGame}>New Game</button>
-  <button on:click={replayGame}>Replay</button>
+  {#if $steps.length}
+    <button on:click={() => (reviewing = true)}>Review my choices</button>
+  {/if}
   <GameHistory />
   {#if $words.length > 2}
     <WordTree min={1} max={$words.length} {scores} {bestScore}></WordTree>
   {/if}
 </div>
+{#if reviewing}
+  <Review
+    steps={$steps.map((step) => ({ ...step, color: "#ff4488" }))}
+    grow={growBouquet}
+    on:close={() => (reviewing = false)}
+  />
+{/if}
 
 <style>
   div {

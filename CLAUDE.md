@@ -7,7 +7,7 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
   `.github/workflows/deploy.yml`. Nobody needs a laptop or Firebase login.
 - Every push runs `npm test`, and a failure stops the deploy. The tests cover the head-to-head rules
   (`src/versus/room.test.ts`), solo's supply of letters (`src/stores.test.ts`) and the endgame
-  (`src/endgame.test.ts`), not the screens or
+  (`src/endgame.test.ts`) and the bouquet (`src/bouquet.test.ts`), not the screens or
   Firebase. When you change a rule, change its test.
 - `src/wordList.test.ts` covers the word list.
 - Before pushing, run `npm ci && npm test && npm run build` in `boggle-fall/`.
@@ -21,11 +21,17 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
 - Games are limited by letters, always a whole number of boards, never by words. Solo also has endless
   and Two Minutes, where the letters never run out.
 - Solo: `src/App.svelte`, `src/stores.ts`, `src/words.ts`; scoring shared with head-to-head in `src/scoring.ts`.
+- Solo deals today's board (the same for everyone) until you've finished it, then random ones. A finished board
+  can be reviewed, so it's never dealt to you again: not by New Game, changing mode or reloading (`newGame` in `stores.ts`).
 - Both modes share their endgame, `src/endgame.ts`: once the letters run out, islands slide together, and
-  a board with no words shuffles itself if that can offer at least two. Otherwise the game is over.
+  a board with no familiar words (so no flowers) shuffles itself if that can offer at least two. Otherwise the game is over.
 - Both modes share their controls: `src/tracer.ts` (tap or drag to pick letters) and `src/Confirm.svelte`
   (the + and × buttons). Letting go of a drag submits in head-to-head and Two Minutes;
   the rest of solo waits for the +.
+- The bouquet (`src/bouquet.ts`, drawn by `Bouquet.svelte`) has a flower for every familiar word on the board. It's
+  feedback, not a hint: during play (`LiveBouquet.svelte`) a word lights up, in front of everything, only once it's been taken.
+  `Review.svelte` steps back through a finished game in both modes. Solo keeps its boards in the `steps`
+  store; head-to-head keeps one in each move, so a game's JSON must stay under the 60,000 the database allows.
 - Pinch zoom has to work everywhere, boards included (`touch-action: pinch-zoom`, never `none`), or
   iPhone users who've zoomed in can't get back out. Safari ignores attempts to turn zoom off.
 - Head-to-head (`/versus`, up to 16 players) is in `src/versus/`:
@@ -54,7 +60,14 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
 - Reasons:
   - `slur`, `abbreviation`, `not a word`: out of both modes.
   - `vulgar`, `sexual`, `violent`: solo only (`src/soloWords.ts`). Head-to-head answers "Clean mode!",
-    and solo's hints never suggest them. Head-to-head is prudish because students play it: body parts
+    and they never get a flower. Head-to-head is prudish because students play it: body parts
     and words with a second, clean meaning (ass, cock) are solo only too.
-  - `added`: a real word the original list lacked.
+  - `added`: a real word the original list lacked. These count as familiar.
+  - `familiar`, `rare`: overrules the cutoff below, for a word already in the list. Three-letter words were
+    sorted by hand, since many double as abbreviations and names, which skews their frequencies.
+- `src/familiar.txt` is the words most people know. It decides the flowers, the "best word", and when a
+  board is finished; any other word still scores. `npm run review-words` rebuilds it from
+  `src/word_familiarity.txt`, using `CUTOFF` in `reviewWords.mjs`. That file goes by a survey of
+  which words people know, then how many dictionaries have a word, how common its family is, and Foggle's
+  answers; `tools/familiarity.py` makes it and explains why. The survey's own numbers stay out of this repo.
 - Words for who people are (gay, lesbian, queer, bisexual) count in both. So do obscure real words.

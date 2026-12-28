@@ -19,13 +19,18 @@
     you,
   } from "./connection";
   import { parseCode } from "./codes";
-  import { colorVariables } from "./colors";
+  import { PLAYER_COLORS, colorVariables } from "./colors";
+  import { boardText } from "../bouquet";
+  import LiveBouquet from "../LiveBouquet.svelte";
+  import Review, { type Reviewed } from "../Review.svelte";
+  import { growFor } from "./dictionary";
   import {
     BOARD_SIZES,
     MAX_PLAYERS,
     WORD_LENGTHS,
     shuffleVotesNeeded,
     type GameState,
+    type Move,
   } from "./rules";
   import VersusBoard from "./VersusBoard.svelte";
   import VoteDots from "./VoteDots.svelte";
@@ -131,6 +136,23 @@
       ? "Someone's here! · Letterdrop"
       : "Letterdrop: Head to Head";
 
+  // Rounds saved before we kept the boards can't be looked back over
+  $: kept = ($game?.moves ?? []).filter((m) => m.board);
+  $: mine = kept.filter((m) => m.player == $you || m.tied.includes($you ?? -1));
+  $: lastMove = kept[kept.length - 1] ?? null;
+  $: grow = growFor($game?.playedLength ?? 0);
+  let reviewing: Reviewed[] | null = null;
+  $: if ($game?.phase != "over") reviewing = null; // the next round has begun
+  function review(moves: Move[]) {
+    reviewing = moves.map((m) => ({
+      board: m.board,
+      path: m.path,
+      color: PLAYER_COLORS[m.player],
+      name: [m.player, ...m.tied].map((p) => (p == $you ? "You" : players[p]?.name)).join(" = "),
+      note: m.tied.length ? "same word, so nobody scored" : undefined,
+    }));
+  }
+
   let count = 3;
   let ticker: ReturnType<typeof setInterval> | undefined;
   function runCountdown(phase: string | undefined) {
@@ -226,10 +248,16 @@
     {#if $game.phase == "countdown"}
       <div class="count" aria-live="assertive">{count}</div>
     {:else}
+      <LiveBouquet
+        board={boardText($game.board)}
+        {grow}
+        last={lastMove}
+        color={PLAYER_COLORS[lastMove?.player ?? 0]}
+      />
       <VersusBoard state={$game} seat={$you ?? 0} watching={me.waiting || ending} />
       {#if ending}
         <p class="ended" role="status">
-          {$game.ended == "words" ? "No words left!" : "Everyone's stuck!"}
+          {$game.ended == "words" ? "No flowers left!" : "Everyone's stuck!"}
         </p>
       {:else if !me.waiting}
         <div class="votes">
@@ -269,6 +297,16 @@
           </section>
         {/each}
       </div>
+      {#if kept.length}
+        <div class="votes">
+          {#if mine.length}
+            <button on:click={() => review(mine)}>Review my choices</button>
+          {/if}
+          {#if mine.length < kept.length}
+            <button on:click={() => review(kept)}>Review everyone's</button>
+          {/if}
+        </div>
+      {/if}
       {#if arriving.length}
         <p>In the next round: {arriving.map((s) => s.player.name).join(", ")}</p>
       {/if}
@@ -342,6 +380,9 @@
     <button class="link" on:click={closeGame}>{$game.open ? "Leave game" : `Leave game ${$code}`}</button>
   {/if}
 </div>
+{#if reviewing}
+  <Review steps={reviewing} {grow} on:close={() => (reviewing = null)} />
+{/if}
 
 <style>
   :global(body) {

@@ -4,6 +4,7 @@
    No Firebase in here; every function edits the room it's given and returns a
    reason when the answer is no. */
 import { MIN_CHOICES, SHUFFLE_TRIES, shuffled } from "../endgame";
+import { boardText } from "../bouquet";
 import { letterbank } from "../letterbank";
 import {
   BOARD_SIZES,
@@ -105,7 +106,7 @@ export function readRoom(saved: string, now: number): Room {
       ...s,
     }));
     read.moves = read.moves.map((m) => ({
-      ...{ best: m.points, tied: [], beaten: [] },
+      ...{ best: m.points, tied: [], beaten: [], board: "", path: [] },
       ...m,
     }));
     return read;
@@ -148,6 +149,7 @@ export function view(room: Room, { token, here, now }: Context) {
     ended: room.ended,
     minLength: between ? favored(room, here, "minLength") : room.minLength,
     size: between ? favored(room, here, "size") : room.size,
+    playedLength: room.minLength,
     // Don't let anyone read the board early
     board: phase == "countdown" ? room.board.map(() => null) : room.board,
     bagCount: room.bag.length,
@@ -179,12 +181,18 @@ export function pickPublic(games: { room: Room | null; people: number }[]) {
   return best;
 }
 
-export function createReferee(dict: Dictionary, score: (word: string) => number) {
+/* `dict` is every word that counts. A board is only as good as its `familiar` ones:
+   it's finished when they run out, and the best of them is the word to beat. */
+export function createReferee(
+  dict: Dictionary,
+  score: (word: string) => number,
+  familiar = dict
+) {
   const letters = letterbank.toLowerCase().replace(/[^a-z]/g, "");
   const inRound = (room: Room) => room.seats.filter((s) => !s.waiting);
 
   function playable(room: Room, board: Board) {
-    return !!findAnyWord(board, dict, room.minLength);
+    return !!findAnyWord(board, familiar, room.minLength);
   }
 
   /* A new board means a new look: forget who was stuck or wanted a shuffle */
@@ -198,7 +206,7 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
     for (let i = 0; i < SHUFFLE_TRIES; i++) {
       let pool = shuffled([...room.board.filter((t): t is Tile => !!t), ...room.bag]);
       let board = room.board.map((t) => t && (pool.pop() as Tile));
-      if (!hasWords(board, dict, room.minLength, choices)) continue;
+      if (!hasWords(board, familiar, room.minLength, choices)) continue;
       room.board = board;
       room.bag = pool;
       room.shuffles++;
@@ -367,7 +375,7 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
     if (word.length < room.minLength) return `You need ${room.minLength}+ letters`;
     if (!dict.words.has(word)) return `${word.toUpperCase()} isn't a word`;
     let points = score(word);
-    let best = bestScore(room.board, dict, room.minLength, score);
+    let best = Math.max(points, bestScore(room.board, familiar, room.minLength, score));
     let mine: Claim = {
       id: room.nextId++,
       player,
@@ -376,6 +384,8 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
       best,
       tied: [],
       beaten: [],
+      board: boardText(room.board),
+      path: ids.map((id) => room.board.findIndex((t) => t?.id == id)),
       tiles: ids,
       due: ctx.now + CLASH_MS,
     };

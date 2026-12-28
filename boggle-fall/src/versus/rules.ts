@@ -61,6 +61,9 @@ export type Move = {
   best: number; // the most anyone could have scored on that board
   tied: number[]; // others who had the same word, so nobody scored
   beaten: Attempt[]; // words that lost these letters to this one
+  // For looking back: the board it was found on, and which cells (see bouquet.ts)
+  board: string;
+  path: number[];
 };
 export type Attempt = { player: number; word: string };
 /* A word someone has made but not yet been given: a better one can take it */
@@ -76,8 +79,10 @@ export type GameState = {
   open: boolean; // anyone can be sent here to play
   phase: Phase;
   ended: Ending | null; // why the last round finished
+  // Between rounds, these two are what the votes favor; the board on show may differ
   minLength: number;
-  size: number; // between rounds, what the votes favor; the board on show may differ
+  size: number;
+  playedLength: number; // the shortest word allowed in the latest round
   board: Board;
   bagCount: number;
   // Anyone waiting comes after everyone in the round
