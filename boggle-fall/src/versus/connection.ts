@@ -13,14 +13,15 @@ import {
   set,
   type DatabaseReference,
 } from "firebase/database";
-import { writable } from "svelte/store";
-import { ALL_CODES, parseCode } from "./codes";
+import { readable, writable } from "svelte/store";
+import { PRIVATE_CODES, PUBLIC_CODES, parseCode } from "./codes";
 import { dictionary, score } from "./dictionary";
 import { isRude } from "./names";
 import {
   ABANDONED_MS,
   createReferee,
   newRoom,
+  pickPublic,
   readRoom,
   view,
   type Context,
@@ -248,7 +249,7 @@ export function closeGame() {
 
 /* Start a game under a code nobody is using */
 export async function newGame() {
-  let codes = [...ALL_CODES].sort(() => Math.random() - 0.5);
+  let codes = [...PRIVATE_CODES].sort(() => Math.random() - 0.5);
   for (let candidate of codes) {
     let where = ref(db, `rooms/${candidate}`);
     let occupied = (await get(where)).child("here").exists();
@@ -269,6 +270,42 @@ export async function newGame() {
   }
   reject("Every game code is in use. Try again in a while.");
 }
+
+/* Go wherever strangers are playing, or start waiting for some */
+export async function playAnyone() {
+  let games = await Promise.all(
+    PUBLIC_CODES.map(async (candidate) => {
+      let saved = await get(ref(db, `rooms/${candidate}`));
+      let game: string | null = saved.child("game").val();
+      return { room: game && readRoom(game, now()), people: saved.child("here").size };
+    })
+  );
+  let pick = pickPublic(games.map((g) => ({ ...g, room: g.room || null })));
+  if (pick < 0) return reject("Every public game is full. Try again in a while.");
+  let picked = PUBLIC_CODES[pick];
+  await runTransaction(
+    ref(db, `rooms/${picked}/game`),
+    (saved: string | null) =>
+      saved && readRoom(saved, now()).open
+        ? undefined
+        : JSON.stringify(newRoom(now(), true)),
+    { applyLocally: false }
+  );
+  location.hash = picked;
+  openGame(picked);
+}
+
+/* How many people are in public games, for as long as someone's listening */
+export const publicCount = readable(0, (set) => {
+  let counts = PUBLIC_CODES.map(() => 0);
+  let stops = PUBLIC_CODES.map((c, i) =>
+    onValue(ref(db, `rooms/${c}/here`), (s) => {
+      counts[i] = s.size;
+      set(counts.reduce((a, b) => a + b));
+    })
+  );
+  return () => stops.forEach((stop) => stop());
+});
 
 export function join(name: string) {
   if (isRude(name)) return reject("Please pick a different name");
