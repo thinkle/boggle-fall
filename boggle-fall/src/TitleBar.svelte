@@ -144,6 +144,7 @@
   button {
     background: transparent;
     border: none;
+    box-shadow: none;
     color: inherit;
     display: grid;
     place-content: center;

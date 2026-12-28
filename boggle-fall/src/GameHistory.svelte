@@ -67,6 +67,7 @@
     padding: 8px;
     border: none;
     background: none;
+    box-shadow: none;
     text-decoration: underline;
   }
   .panel {

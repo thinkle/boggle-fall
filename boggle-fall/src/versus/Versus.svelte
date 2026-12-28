@@ -370,7 +370,7 @@
   .code div { display: flex; gap: 8px; }
   #code { font: inherit; font-size: 1.75rem; width: 3.5em; text-align: center; text-transform: uppercase; padding: 8px; border: 1px solid; border-radius: 8px; }
   .big-code { font-size: 5rem; line-height: 1; margin: 0; }
-  .link { background: none; border: none; text-decoration: underline; font-size: 1rem; }
+  .link { background: none; border: none; box-shadow: none; text-decoration: underline; font-size: 1rem; }
   p .link { padding: 0; font: inherit; }
   #name { font: inherit; font-size: 1.25rem; padding: 12px; border: 1px solid; border-radius: 8px; }
   fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 8px; width: min(100%, 340px); }
