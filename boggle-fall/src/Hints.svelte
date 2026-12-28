@@ -11,15 +11,13 @@
   } from "./stores";
   import type { Letter } from "./stores";
   import { boardText } from "./bouquet";
-  import { growBouquet, hasChoice, scoreWord } from "./words";
+  import { growBouquet, hasChoice } from "./words";
   let words: string[] = [];
 
   function findWords($letters: Letter[]) {
     let bouquet = growBouquet(boardText($letters));
     words = bouquet.words;
-    highest = bouquet.best?.points ?? 0;
-    $bestCurrentScore = highest;
-    hint = "";
+    $bestCurrentScore = bouquet.best?.points ?? 0;
   }
 
   $: findWords($letters);
@@ -50,16 +48,6 @@
 
   let allDone = false;
   let reallyDone = false;
-  let highest: number;
-  let hint = "";
-
-  function getHint() {
-    let scores = words.map(scoreWord);
-    highest = Math.max(...scores);
-    let highestWord = words[scores.indexOf(highest)];
-    let idx = Math.floor(Math.random() * words.length);
-    hint = words[idx];
-  }
 
   function doDoneReally() {
     allDone = false;
@@ -86,18 +74,6 @@
       <div>There are {words.length} words on this grid!</div>
       {#if bigWords.length}
         <div>And {bigWords.length} of them are 6 letters or longer!</div>
-      {/if}
-      {#if hint}
-        <div on:click={() => (hint = "")}>
-          One word is {hint.length} letters long, starts with a "{hint[0]}," and
-          is worth {scoreWord(hint)} points.
-        </div>
-        <div>
-          The highest-scoring word on the board is worth
-          <b>{highest}</b> points.
-        </div>
-      {:else}
-        <button on:click={getHint}>Show me a hint</button>
       {/if}
       <div style="display:flex;gap:32px">
         <button on:click={doDoneReally}>End Game</button>

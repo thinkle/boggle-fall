@@ -29,7 +29,7 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
   (the + and × buttons). Letting go of a drag submits in head-to-head and Two Minutes;
   the rest of solo waits for the +.
 - The bouquet (`src/bouquet.ts`, drawn by `Bouquet.svelte`) has a flower for every familiar word on the board. It's
-  feedback, not a hint: during play (`LiveBouquet.svelte`) a word lights up only once it's been taken.
+  feedback, not a hint: during play (`LiveBouquet.svelte`) a word lights up, in front of everything, only once it's been taken.
   `Review.svelte` steps back through a finished game in both modes. Solo keeps its boards in the `steps`
   store; head-to-head keeps one in each move, so a game's JSON must stay under the 60,000 the database allows.
 - Pinch zoom has to work everywhere, boards included (`touch-action: pinch-zoom`, never `none`), or
@@ -60,12 +60,12 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
 - Reasons:
   - `slur`, `abbreviation`, `not a word`: out of both modes.
   - `vulgar`, `sexual`, `violent`: solo only (`src/soloWords.ts`). Head-to-head answers "Clean mode!",
-    and solo's hints never suggest them. Head-to-head is prudish because students play it: body parts
+    and they never get a flower. Head-to-head is prudish because students play it: body parts
     and words with a second, clean meaning (ass, cock) are solo only too.
   - `added`: a real word the original list lacked. These count as familiar.
   - `familiar`, `rare`: overrules the cutoff below, for a word already in the list. Three-letter words were
     sorted by hand, since many double as abbreviations and names, which skews their frequencies.
-- `src/familiar.txt` is the words most people know. It decides the flowers, the "best word", hints, and when a
+- `src/familiar.txt` is the words most people know. It decides the flowers, the "best word", and when a
   board is finished; any other word still scores. `npm run review-words` rebuilds it from
   `src/word_familiarity.txt`, using `CUTOFF` in `reviewWords.mjs`. That file goes by a survey of
   which words people know, then how many dictionaries have a word, how common its family is, and Foggle's

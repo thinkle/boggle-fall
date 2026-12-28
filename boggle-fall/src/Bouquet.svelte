@@ -12,6 +12,7 @@
 
   export let bouquet: Bouquet;
   export let lit: Lit[] = [];
+  export let litOnly = false;
   // Zoom in on the flowers there are, rather than keeping every board to scale
   export let fit = false;
 
@@ -29,7 +30,7 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
-    draw(ctx, b, lit);
+    draw(ctx, b, lit, litOnly);
   }
 
   function pick(e: MouseEvent) {

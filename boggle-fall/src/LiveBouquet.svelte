@@ -1,7 +1,9 @@
 <script lang="ts">
   /* The bouquet behind a game in progress. It says how much there is to find but
-     never where: a word lights up only once it's been taken. */
+     never where: a word lights up only once it's been taken, and comes to the front
+     for a moment, over the word list. */
   import { onDestroy } from "svelte";
+  import { fade } from "svelte/transition";
   import Bouquet from "./Bouquet.svelte";
   import type { Grow, Step } from "./bouquet";
 
@@ -32,6 +34,13 @@
 <div class="live">
   <Bouquet {bouquet} lit={lit ? [{ path: lit.path, color }] : []} />
 </div>
+{#if lit}
+  {#key lit}
+    <div class="live front" aria-hidden="true" out:fade|local={{ duration: 400 }}>
+      <Bouquet bouquet={grow(lit.board, lit.path)} lit={[{ path: lit.path, color }]} litOnly />
+    </div>
+  {/key}
+{/if}
 
 <style>
   .live {
@@ -44,5 +53,9 @@
     pointer-events: none;
     z-index: -1;
     filter: drop-shadow(-4px 8px 8px rgba(212, 212, 212, 0.5));
+  }
+  .front {
+    z-index: 10;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));
   }
 </style>
