@@ -10,116 +10,15 @@
     supply,
   } from "./stores";
   import type { Letter } from "./stores";
-  import { letterTrees } from "./stores";
-  import { findMatchingWords, hasChoice, scoreWord } from "./words";
-  import { soloOnly } from "./soloWords";
-  import { TreeNode } from "./trees";
+  import { boardText } from "./bouquet";
+  import { growBouquet, hasChoice, scoreWord } from "./words";
   let words: string[] = [];
 
-  $letterTrees = new Map<Letter, TreeNode>();
-
-  function findWordsStartingWith(ltrs: Letter[], wordlist = null) {
-    let result: string[] = [];
-    let lastLetter = ltrs.at(-1);
-    if (!lastLetter) {
-      return [];
-    }
-    let wordStem = ltrs.map((l) => l.letter).join("");
-    let lastIndex = $letters.indexOf(lastLetter);
-    let lastRow = Math.floor(lastIndex / 5);
-    let lastCol = lastIndex % 5;
-    let possibleWords = findMatchingWords(wordStem, wordlist);
-    if (!possibleWords) {
-      return [];
-    }
-    // Rude words count in solo, but we don't suggest them
-    if (possibleWords.includes(wordStem) && !soloOnly.has(wordStem)) {
-      // Make sure this word is on our tree!
-      // First letter...
-      let previousNode: TreeNode | undefined = $letterTrees.get(ltrs[0]);
-      if (previousNode === undefined) {
-        previousNode = new TreeNode(ltrs[0]);
-        $letterTrees.set(ltrs[0], previousNode);
-      }
-      for (let i = 1; i < ltrs.length; i++) {
-        let nextLetter = ltrs[i];
-        let nextNode: TreeNode | undefined = previousNode.children.find(
-          (n) => n.letter == nextLetter
-        );
-        if (!nextNode) {
-          nextNode = new TreeNode(nextLetter, previousNode);
-          previousNode.addChild(nextNode);
-        }
-        previousNode = nextNode;
-      }
-      // Mark this node as a complete word
-      previousNode.isCompleteWord = true;
-      previousNode.score = scoreWord(wordStem);
-      result.push(wordStem);
-    }
-    // Imagine starting at letter 7...
-    // `0 1 2 3 4
-    //  5 6 7 8 9
-    //  A B C D E
-    //  F G H I J
-    //  K L M N O`
-    for (let offset of [
-      -6, // 7-1
-      -5, // 7-2
-      -4, // 7-3
-      -1, // 7-6
-      1, // 7-8
-      4, // 7-B
-      5, // 7-C
-      6,
-    ]) {
-      // 7-D
-      let idx = lastIndex + offset;
-      let row = Math.floor(idx / 5);
-      let col = idx % 5;
-      // Make sure we're within one row and one col...
-      // (if for example, we are in position 4, at the
-      // edge, then some of our offsets, such as +6,
-      // will be two rows away)
-      if (Math.abs(lastCol - col) <= 1 && Math.abs(lastRow - row) <= 1) {
-        let neighbor = $letters[idx];
-        // Make sure it isn't a gap or a letter we've already used...
-        if (neighbor?.letter && ltrs.indexOf(neighbor) == -1) {
-          result = [
-            ...result,
-            ...findWordsStartingWith([...ltrs, neighbor], possibleWords),
-          ];
-        }
-      }
-    }
-    return result;
-  }
-
   function findWords($letters: Letter[]) {
-    words = [];
-    // empty out letterTrees map
-    $letterTrees.clear();
-    $letterTrees = $letterTrees;
-    for (let ltr of $letters) {
-      if (!ltr.letter) continue;
-      words = [...words, ...findWordsStartingWith([ltr])];
-    }
-    // Unique
-    words = words.filter((v, i) => words.indexOf(v) == i);
-    let scores = words.map(scoreWord);
-    highest = Math.max(0, ...scores);
+    let bouquet = growBouquet(boardText($letters));
+    words = bouquet.words;
+    highest = bouquet.best?.points ?? 0;
     $bestCurrentScore = highest;
-    let nodes = [];
-    for (let [letter, node] of $letterTrees) {
-      nodes.push(node);
-    }
-
-    /* console.log(
-      "!!!Best word is worth",
-      highest,
-      "=>",
-      words[scores.indexOf(highest)]
-    ); */
     hint = "";
   }
 

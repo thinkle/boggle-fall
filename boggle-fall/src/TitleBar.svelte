@@ -9,8 +9,6 @@
     LETTER_LIMITS,
     changeMode,
     supply,
-    hintModes,
-    hintMode,
   } from "./stores";
   import GameHistory from "./GameHistory.svelte";
   import Countdown from "./Countdown.svelte";
@@ -58,11 +56,6 @@
     <option value={VERSUS}>Head to Head</option>
   </select>
   <div class="horiz">
-    <select bind:value={$hintMode}>
-      {#each hintModes as m}
-        <option value={m.value}>{maybeShorten(m.label, innerWidth)}</option>
-      {/each}
-    </select>
     <Hints />
     {#if limited}
       <span class="supply" title="Letters still to fall"><b>{$supply}</b> left</span>
@@ -103,18 +96,14 @@
         run out. Letting go of a swipe takes the word right away.
       </p>
     {/if}
-    <h2>Hints</h2>
+    <h2>The bouquet</h2>
     <p>
-      The bouquet of flowers is a map of all the words available on the board.
-      The bigger the flower, the higher scoring the word. The longer the stem,
-      the longer the word.
+      Every flower is a word on the board. The bigger the flower, the higher
+      scoring the word. The longer the stem, the longer the word.
     </p>
     <p>
-      In regular hint mode, you'll see your word highlighted in the bouquet.
-    </p>
-    <p>
-      In easy hint mode, you'll see all the words you can make with the letters
-      you've selected highlighted in the bouquet.
+      When you take a word, its flower lights up. Once the game is over, you can
+      go back through it and see what else was there.
     </p>
     <button on:click={() => (info = false)}>Got it!</button>
     <GameHistory />

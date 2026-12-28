@@ -4,6 +4,7 @@
    No Firebase in here; every function edits the room it's given and returns a
    reason when the answer is no. */
 import { MIN_CHOICES, SHUFFLE_TRIES, shuffled } from "../endgame";
+import { boardText } from "../bouquet";
 import { letterbank } from "../letterbank";
 import {
   BOARD_SIZES,
@@ -105,7 +106,7 @@ export function readRoom(saved: string, now: number): Room {
       ...s,
     }));
     read.moves = read.moves.map((m) => ({
-      ...{ best: m.points, tied: [], beaten: [] },
+      ...{ best: m.points, tied: [], beaten: [], board: "", path: [] },
       ...m,
     }));
     return read;
@@ -148,6 +149,7 @@ export function view(room: Room, { token, here, now }: Context) {
     ended: room.ended,
     minLength: between ? favored(room, here, "minLength") : room.minLength,
     size: between ? favored(room, here, "size") : room.size,
+    playedLength: room.minLength,
     // Don't let anyone read the board early
     board: phase == "countdown" ? room.board.map(() => null) : room.board,
     bagCount: room.bag.length,
@@ -376,6 +378,8 @@ export function createReferee(dict: Dictionary, score: (word: string) => number)
       best,
       tied: [],
       beaten: [],
+      board: boardText(room.board),
+      path: ids.map((id) => room.board.findIndex((t) => t?.id == id)),
       tiles: ids,
       due: ctx.now + CLASH_MS,
     };

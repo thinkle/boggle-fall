@@ -7,7 +7,7 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
   `.github/workflows/deploy.yml`. Nobody needs a laptop or Firebase login.
 - Every push runs `npm test`, and a failure stops the deploy. The tests cover the head-to-head rules
   (`src/versus/room.test.ts`), solo's supply of letters (`src/stores.test.ts`) and the endgame
-  (`src/endgame.test.ts`), not the screens or
+  (`src/endgame.test.ts`) and the bouquet (`src/bouquet.test.ts`), not the screens or
   Firebase. When you change a rule, change its test.
 - `src/wordList.test.ts` covers the word list.
 - Before pushing, run `npm ci && npm test && npm run build` in `boggle-fall/`.
@@ -26,6 +26,10 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
 - Both modes share their controls: `src/tracer.ts` (tap or drag to pick letters) and `src/Confirm.svelte`
   (the + and × buttons). Letting go of a drag submits in head-to-head and Two Minutes;
   the rest of solo waits for the +.
+- The bouquet (`src/bouquet.ts`, drawn by `Bouquet.svelte`) has a flower for every word on the board. It's
+  feedback, not a hint: during play (`LiveBouquet.svelte`) a word lights up only once it's been taken.
+  `Review.svelte` steps back through a finished game in both modes. Solo keeps its boards in the `steps`
+  store; head-to-head keeps one in each move, so a game's JSON must stay under the 60,000 the database allows.
 - Pinch zoom has to work everywhere, boards included (`touch-action: pinch-zoom`, never `none`), or
   iPhone users who've zoomed in can't get back out. Safari ignores attempts to turn zoom off.
 - Head-to-head (`/versus`, up to 16 players) is in `src/versus/`:

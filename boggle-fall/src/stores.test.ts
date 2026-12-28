@@ -98,3 +98,13 @@ test("a new game puts the clock back", () => {
   game.startGame(5, "random");
   expect([game.tick(130000), get(game.gameOver)]).toEqual([120000, false]);
 });
+
+test("each word is kept with the board it came from, until the next game", () => {
+  let start = board().map((l) => l.letter).join("");
+  game.selected.set([board()[3], board()[4]]);
+  game.recordStep();
+  game.replaceLetter(board()[4]);
+  expect(get(game.steps)).toEqual([{ board: start, path: [3, 4] }]);
+  game.startGame(7, "random");
+  expect(get(game.steps)).toEqual([]);
+});

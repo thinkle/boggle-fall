@@ -1,4 +1,5 @@
 import wordList from "./wordsEn.txt?raw";
+import { gardener } from "./bouquet";
 import { MIN_CHOICES } from "./endgame";
 import { soloOnly } from "./soloWords";
 import { hasWords, makeDictionary, type Dictionary } from "./versus/rules";
@@ -57,29 +58,16 @@ for (let i = 1; i < 25; i++) {
   console.log("Word of length", i, "multiplier=", getMultiplier(word));
 }
 
-let deadEnds = new Set();
-
-export function findMatchingWords(stem: string, wordlist = null) {
-  let ww = wordlist || words;
-  if (deadEnds.has(stem)) {
-    return null;
-  } else {
-    let matches = ww.filter((w) => w.substring(0, stem.length) == stem);
-    if (matches.length == 0) {
-      deadEnds.add(stem);
-      return null;
-    } else {
-      return matches;
-    }
-  }
-}
-
-/* Only needed at the end of a game, so it isn't built until then */
+/* Everything we'd show or suggest, so no rude words. Built when it's first needed. */
 let dictionary: Dictionary;
+const polite = () =>
+  (dictionary ??= makeDictionary(words.filter((w) => w && !soloOnly.has(w))));
 
-/* Whether a shuffled board is worth playing. Like hints, it ignores rude words. */
+const MIN_LENGTH = 2;
+export const growBouquet = gardener(polite, MIN_LENGTH, scoreWord);
+
+/* Whether a shuffled board is worth playing */
 export function hasChoice(letters: Letter[]) {
-  dictionary ??= makeDictionary(words.filter((w) => w && !soloOnly.has(w)));
   let board = letters.map((l) => (l.letter ? l : null));
-  return hasWords(board, dictionary, 2, MIN_CHOICES);
+  return hasWords(board, polite(), MIN_LENGTH, MIN_CHOICES);
 }

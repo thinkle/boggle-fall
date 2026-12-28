@@ -13,6 +13,7 @@
     words,
     replaceLetter,
     closeGaps,
+    recordStep,
     shuffles,
     toLetters,
     bestCurrentScore,
@@ -39,6 +40,7 @@
 
   function doFinishWord() {
     let wordString = toLetters($selected);
+    recordStep();
     let points = scoreWord(wordString);
     lastScore = points;
     $score += points;
