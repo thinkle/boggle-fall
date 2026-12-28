@@ -18,6 +18,7 @@
     toLetters,
     bestCurrentScore,
     mode,
+    size,
     startClock,
     TIMED,
   } from "./stores";
@@ -218,6 +219,7 @@
 </div>
 <main
   bind:this={grid}
+  style:--size={$size}
   on:pointerdown={tracer.down}
   on:pointermove={tracer.move}
   on:pointerup={tracer.up}
@@ -262,12 +264,18 @@
     font-family: "Bild Variable Web", sans-serif;
   }
 
-  :root {
-    --block-width: calc(min(64px, 12vw));
-    --block-height: var(--block-width);
-  }
-
   main {
+    /* As big as fits, with room left below for the word list */
+    --cell: min(
+      88px,
+      calc(15vw + 8px),
+      calc((100vw - 16px) / var(--size)),
+      calc((100dvh - 230px) / var(--size))
+    );
+    --block-width: min(64px, 12vw, calc(var(--cell) * 0.82));
+    --block-height: var(--block-width);
+    --block-radius: min(8px, calc(var(--cell) * 0.14));
+    --block-font-size: min(24px, calc(var(--cell) * 0.46));
     margin: auto;
     user-select: none;
     -webkit-user-select: none;
@@ -276,11 +284,10 @@
     cursor: pointer;
     -webkit-tap-highlight-color: transparent; /* or Android tints the whole board */
     display: grid;
-    gap: 8px;
     justify-content: center;
     align-items: center;
-    grid-template-columns: repeat(5, calc(1.25 * var(--block-width)));
-    grid-template-rows: repeat(5, calc(1.25 * var(--block-height)));
+    grid-template-columns: repeat(var(--size), var(--cell));
+    grid-template-rows: repeat(var(--size), var(--cell));
     position: relative;
   }
 
@@ -289,6 +296,11 @@
     z-index: 2;
     justify-self: center;
     align-self: center;
+  }
+  .letter-container :global(.letter-score) {
+    font-size: min(10px, calc(var(--cell) * 0.2));
+    right: min(4px, 7%);
+    bottom: min(4px, 7%);
   }
   .feedback-holder {
     height: 2em;

@@ -4,10 +4,13 @@
 
   import {
     mode,
-    MODES,
+    modesFor,
+    size,
+    SIZES,
     TIMED,
-    LETTER_LIMITS,
+    letterLimit,
     changeMode,
+    changeSize,
     supply,
   } from "./stores";
   import GameHistory from "./GameHistory.svelte";
@@ -15,7 +18,7 @@
   import Hints from "./Hints.svelte";
   import { shorten } from "./util";
   export let score: number;
-  $: limited = LETTER_LIMITS[$mode] < Infinity;
+  $: limited = letterLimit($mode) < Infinity;
   let info = false;
 
   // Head to head is its own page, but this is where people look for it
@@ -49,8 +52,17 @@
   on:keydown|stopPropagation
 >
   <button on:click={() => (info = !info)}>?</button>
+  <select
+    value={$size}
+    on:change={(e) => changeSize(Number(e.currentTarget.value))}
+    aria-label="Board size"
+  >
+    {#each SIZES as n}
+      <option value={n}>{n}×{n}</option>
+    {/each}
+  </select>
   <select value={$mode} on:change={pickMode} aria-label="Game mode">
-    {#each MODES as m}
+    {#each modesFor($size) as m (m)}
       <option value={m}>{maybeShorten(m, innerWidth)}</option>
     {/each}
     <option value={VERSUS}>Head to Head</option>
@@ -58,7 +70,7 @@
   <div class="horiz">
     <Hints />
     {#if limited}
-      <span class="supply" title="Letters still to fall"><b>{$supply}</b> left</span>
+      <span class="supply" title="Letters still to fall"><b>{$supply}</b><i> left</i></span>
     {:else if $mode == TIMED}
       <Countdown />
     {/if}
@@ -71,7 +83,7 @@
       How many points
       <br />can you rack up
       {#if limited}
-        <br />with just {LETTER_LIMITS[$mode]} letters?
+        <br />with just {letterLimit($mode)} letters?
       {:else if $mode == TIMED}
         <br />in two minutes?
       {:else}
@@ -182,6 +194,14 @@
   .supply {
     white-space: nowrap;
   }
+  .supply i {
+    font-style: normal;
+  }
+  @media (max-width: 350px) {
+    .supply i {
+      display: none;
+    }
+  }
 
   .horiz {
     display: flex;
@@ -197,5 +217,20 @@
     text-align: center;
     font-size: 1.2rem;
     font-weight: bold;
+  }
+  @media (max-width: 440px) {
+    /* Room for two menus and a big score */
+    select {
+      appearance: none;
+      -webkit-appearance: none;
+      padding: 4px 2px;
+      font-size: 1rem;
+      text-decoration: underline;
+      text-decoration-style: dotted;
+      text-underline-offset: 4px;
+    }
+    .horiz {
+      gap: 2px;
+    }
   }
 </style>
