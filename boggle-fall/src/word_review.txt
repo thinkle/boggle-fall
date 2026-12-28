@@ -1841,3 +1841,8 @@ yod	rare
 yon	rare
 yow	rare
 zee	rare
+ave	familiar
+nog	familiar
+oof	familiar
+pec	familiar
+roo	familiar
