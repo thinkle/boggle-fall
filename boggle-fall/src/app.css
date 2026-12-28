@@ -91,8 +91,12 @@ button {
   font-size: 1.15rem;
 }
 
-button:hover {
-  filter : drop-shadow(2px 2px var(--shadow))
+/* On the box, not a filter, which would shadow the text of see-through buttons.
+   :where keeps it easy to turn off. Touch screens would leave it on after a tap. */
+@media (hover: hover) {
+  button:where(:hover:not(:disabled)) {
+    box-shadow: 2px 2px var(--shadow);
+  }
 }
 
 /* New color theme */
