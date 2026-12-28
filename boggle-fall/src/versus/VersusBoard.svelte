@@ -205,7 +205,8 @@
   on:pointerdown={(e) => watching || tracer.down(e)}
   on:pointermove={tracer.move}
   on:pointerup={tracer.up}
-  on:pointercancel={clear}
+  on:pointercancel={tracer.cancel}
+  on:touchstart|nonpassive={tracer.touch}
 >
   {#each board.map((tile, i) => ({ tile, i })).filter((c) => c.tile) as { tile, i } (tile?.id)}
     {@const claim = state.claims.find((c) => c.tiles.includes(tile?.id ?? -1))}
@@ -282,7 +283,7 @@
     flex: none;
     width: calc(var(--cell) * var(--size));
     height: calc(var(--cell) * var(--size));
-    touch-action: none;
+    touch-action: pinch-zoom; /* one finger traces, two zoom */
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;

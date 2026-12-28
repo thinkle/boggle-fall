@@ -75,6 +75,13 @@
   --v10-border: #FFA500;
 }
 
+/* No zooming by double tap, which is easy to do by accident. Pinching has to work
+   everywhere, boards included: anywhere it's blocked, people who've zoomed in
+   can't get back out. */
+html {
+  touch-action: manipulation;
+}
+
 button {
   background-color: var(--white);
   color: var(--off-black);

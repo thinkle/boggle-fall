@@ -219,7 +219,8 @@
   on:pointerdown={tracer.down}
   on:pointermove={tracer.move}
   on:pointerup={tracer.up}
-  on:pointercancel={resetInput}
+  on:pointercancel={tracer.cancel}
+  on:touchstart|nonpassive={tracer.touch}
 >
   <EffectCanvas
     parent={grid}
@@ -269,7 +270,7 @@
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
-    touch-action: none;
+    touch-action: pinch-zoom; /* one finger traces, two zoom */
     cursor: pointer;
     -webkit-tap-highlight-color: transparent; /* or Android tints the whole board */
     display: grid;

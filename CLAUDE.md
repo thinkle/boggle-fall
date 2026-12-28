@@ -24,6 +24,8 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
 - Both modes share their controls: `src/tracer.ts` (tap or drag to pick letters) and `src/Confirm.svelte`
   (the + and × buttons). Letting go of a drag submits in head-to-head and Two Minutes;
   the rest of solo waits for the +.
+- Pinch zoom has to work everywhere, boards included (`touch-action: pinch-zoom`, never `none`), or
+  iPhone users who've zoomed in can't get back out. Safari ignores attempts to turn zoom off.
 - Head-to-head (`/versus`, up to 16 players) is in `src/versus/`:
   - `rules.ts`: board rules, pure.
   - `room.ts`: what can happen in a game (joining, claims, clashes, votes), pure.
@@ -37,6 +39,7 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
 - People can join mid-round and play at once. If everyone in a round has left, the rest see a lobby.
 - `rescue.js` is put into both pages: it refetches a page whose files a deploy has replaced.
 - A word is held for `CLASH_MS` before it scores, so a better one can steal its letters.
+- Player names go through `isRude` (`names.ts`) when joining and again when shown.
 - To try it locally without touching live games: `firebase emulators:start --only database`, then
   `VITE_EMULATOR=1 npm run dev`.
 

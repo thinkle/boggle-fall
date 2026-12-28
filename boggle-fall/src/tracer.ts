@@ -18,6 +18,7 @@ export function createTracer<T>({ letterAt, touching, get, set, release }: Optio
   let dragging = false;
   let moved = false;
   let tappedLast = false;
+  let before: T[] = [];
 
   const canFollow = (letter: T) => {
     let last = get().at(-1);
@@ -42,6 +43,7 @@ export function createTracer<T>({ letterAt, touching, get, set, release }: Optio
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     dragging = true;
     moved = false;
+    before = get();
     tappedLast = get().at(-1) === letter;
     if (!backTo(letter)) set(canFollow(letter) ? [...get(), letter] : [letter]);
   }
@@ -68,5 +70,16 @@ export function createTracer<T>({ letterAt, touching, get, set, release }: Optio
       set(get().slice(0, -1));
     }
   }
-  return { down, move, up, stop, sweeping };
+  /* The browser took over, as when a second finger starts a pinch. Undo what the
+     first finger did, but keep letters tapped earlier. */
+  function cancel(e: PointerEvent) {
+    if (!dragging || !e.isPrimary) return;
+    stop();
+    set(before);
+  }
+  /* Two fingers zoom, but not when the second one lands by accident mid-drag */
+  function touch(e: TouchEvent) {
+    if (moved && e.cancelable) e.preventDefault();
+  }
+  return { down, move, up, cancel, touch, stop, sweeping };
 }
