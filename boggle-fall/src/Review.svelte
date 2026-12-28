@@ -198,7 +198,7 @@
     background: white;
     color: #666;
   }
-  .close { padding: 0 12px; border: none; background: none; font-size: 2rem; line-height: 1.3; }
+  .close { padding: 0 12px; border: none; background: none; box-shadow: none; font-size: 2rem; line-height: 1.3; }
   footer button { padding: 12px 24px; border: 1px solid; }
   footer .next { background: var(--off-black); color: white; }
   button:disabled { opacity: 0.35; }
@@ -237,6 +237,7 @@
     padding: 4px 10px 6px;
     border: 2px solid transparent;
     background: none;
+    box-shadow: none;
     color: var(--line);
     font-size: 1.1rem;
     line-height: 1.15;
