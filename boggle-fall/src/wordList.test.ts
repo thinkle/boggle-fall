@@ -62,11 +62,11 @@ describe("the word list", () => {
   });
 
   it("knows rare words from familiar ones, plurals and all", () => {
-    const known = "cats walked crowned thrush fjords trivet fluffiest doorjamb regalia tepidly uploaded";
+    const known = "cats walked crowned thrush fjords trivet fluffiest doorjamb regalia tepidly uploaded etymologists fad";
     for (const w of known.split(" ")) {
       expect(familiar.words.has(w), w).toBe(true);
     }
-    for (const w of ["throstles", "deponents", "trunnel", "orcein", "kloof", "synchrotron", "york"]) {
+    for (const w of ["throstles", "deponents", "trunnel", "orcein", "kloof", "synchrotron", "york", "dolmens"]) {
       expect(isRareFind(w), w).toBe(true);
       expect(dictionary.words.has(w), w).toBe(true);
     }

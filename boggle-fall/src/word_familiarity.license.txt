@@ -10,8 +10,11 @@ of all its forms, they're rounded, and words that aren't in wordsEn.txt are left
 wordfreq includes data from the SUBTLEX word lists, created by Marc Brysbaert et al. and
 freely available from http://crr.ugent.be/programs-data/subtitle-frequencies.
 
-The fourth column marks possible answers in Foggle, https://github.com/thinkle/foggle,
-picked by hand as ones people know, and words built from them.
+The fourth column marks words that always count as familiar: possible answers in Foggle,
+https://github.com/thinkle/foggle, words built from known ones, and words most people knew in
+the survey behind Brysbaert, Mandera, McCormick & Keuleers (2019), "Word prevalence norms for
+62,000 English lemmas", https://doi.org/10.3758/s13428-018-1077-9. Words few people knew are
+left out. The survey's own numbers aren't included here.
 
 The second column, and which words are forms of each other, come from the English Speller
 Database (SCOWL), https://github.com/en-wl/wordlist:

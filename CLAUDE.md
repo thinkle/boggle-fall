@@ -65,6 +65,7 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
     sorted by hand, since many double as abbreviations and names, which skews their frequencies.
 - `src/familiar.txt` is the words most people know. It decides the flowers, the "best word", hints, and when a
   board is finished; any other word still scores. `npm run review-words` rebuilds it from
-  `src/word_familiarity.txt`, using `CUTOFF` in `reviewWords.mjs`. That file weighs how many dictionaries have a
-  word, how common its family is, and Foggle's answers; `tools/familiarity.py` makes it and explains why.
+  `src/word_familiarity.txt`, using `CUTOFF` in `reviewWords.mjs`. That file goes by a survey of
+  which words people know, then how many dictionaries have a word, how common its family is, and Foggle's
+  answers; `tools/familiarity.py` makes it and explains why. The survey's own numbers stay out of this repo.
 - Words for who people are (gay, lesbian, queer, bisexual) count in both. So do obscure real words.
