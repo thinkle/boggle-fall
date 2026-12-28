@@ -54,8 +54,9 @@
     z-index: -1;
     filter: drop-shadow(-4px 8px 8px rgba(212, 212, 212, 0.5));
   }
+  /* Over the word list, but behind the letters, so it never gets in the way of play */
   .front {
-    z-index: 10;
+    z-index: 1;
     filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));
   }
 </style>

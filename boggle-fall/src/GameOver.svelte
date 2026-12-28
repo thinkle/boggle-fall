@@ -7,7 +7,7 @@
     score,
     toLetters,
     bestGame,
-    LETTER_LIMITS,
+    letterLimit,
     mode,
     letters,
     newGame,
@@ -39,7 +39,7 @@
 <div>
   <h1>You scored {$score}</h1>
   <p>
-    {$words.length} word{$words.length == 1 ? "" : "s"}{#if LETTER_LIMITS[$mode] < Infinity}, {leftOver ||
+    {$words.length} word{$words.length == 1 ? "" : "s"}{#if letterLimit($mode) < Infinity}, {leftOver ||
         "no"} letter{leftOver == 1 ? "" : "s"} left on the board{/if}
   </p>
   {#if $bestGame}<h2>Your high score is {$bestGame.score}</h2>{/if}

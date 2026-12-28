@@ -25,14 +25,14 @@ test("someone whose mode is gone gets 75 letters", () => {
 });
 
 test("each mode deals exactly its number of letters, then leaves gaps", () => {
-  for (let mode of game.MODES.filter((m) => game.LETTER_LIMITS[m] < Infinity)) {
+  for (let mode of game.modesFor(5).filter((m) => game.letterLimit(m) < Infinity)) {
     game.changeMode(mode);
     let dealt = new Set<number>();
     while (onBoard()) {
       for (let l of board()) if (l.letter) dealt.add(l.id);
       game.replaceLetter(board().filter((l) => l.letter).at(-1)!);
     }
-    expect(dealt.size).toBe(game.LETTER_LIMITS[mode]);
+    expect(dealt.size).toBe(game.letterLimit(mode));
     expect(board().length).toBe(25);
   }
 });
@@ -113,7 +113,7 @@ test("each word is kept with the board it came from, until the next game", () =>
 const finish = () =>
   game.gameHistory.update((h) => [
     ...h,
-    { words: [], score: 9, date: new Date(), mode: get(game.mode), seed: game.prng.getSeed() },
+    { words: [], score: 9, date: new Date(), mode: get(game.mode), size: get(game.size), seed: game.prng.getSeed() },
   ]);
 
 test("today's board comes first, then random ones, and no finished board comes back", () => {
@@ -138,4 +138,45 @@ test("neither changing mode nor reloading brings back a finished board", async (
   game = await import("./stores"); // the address still names the second board
   expect([first, second]).not.toContain(game.prng.getSeed());
   expect([onBoard(), get(game.supply)]).toEqual([25, 25]);
+});
+
+test.each([4, 6, 7, 8, 10])("a %d wide board works like any other", (size) => {
+  game.changeMode("50 Letters");
+  game.changeSize(size);
+  let cells = size * size;
+  expect(get(game.mode)).toBe(`${2 * cells} Letters`); // still two boards' worth
+  expect([onBoard(), get(game.supply)]).toEqual([cells, cells]);
+  let [first, last, below] = [0, size - 1, size].map((i) => board()[i]);
+  expect(!!game.areTouching(first, below)).toBe(true);
+  expect(!!game.areTouching(last, below)).toBe(false); // the edges don't wrap
+  let above = board()[0];
+  game.replaceLetter(board()[size]);
+  expect(board()[size]).toBe(above);
+  while (onBoard()) game.replaceLetter(board().filter((l) => l.letter)[0]);
+  expect(board().length).toBe(cells);
+});
+
+test("the size is remembered, along with what you were playing on it", async () => {
+  game.changeSize(8);
+  game.changeMode("256 Letters");
+  vi.resetModules();
+  game = await import("./stores");
+  expect([get(game.size), get(game.mode), onBoard()]).toEqual([8, "256 Letters", 64]);
+});
+
+test("each size has its own board for today and its own high score", () => {
+  game.newGame();
+  let today = game.prng.getSeed();
+  finish();
+  expect(get(game.bestGame)?.score).toBe(9);
+  game.changeSize(6);
+  expect([game.prng.getSeed(), game.prng.mode]).toEqual([today, "daily"]);
+  expect(get(game.bestGame)).toBeNull();
+  game.changeSize(5);
+  expect(game.prng.getSeed()).not.toBe(today);
+});
+
+test("scores from before there were sizes count as 5×5", () => {
+  game.gameHistory.set([{ words: [], score: 40, date: new Date(), mode: "75 Letters", seed: 1 }]);
+  expect(get(game.bestGame)?.score).toBe(40);
 });

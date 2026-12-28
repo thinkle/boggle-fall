@@ -21,7 +21,9 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
 - Games are limited by letters, always a whole number of boards, never by words. Solo also has endless
   and Two Minutes, where the letters never run out.
 - Solo: `src/App.svelte`, `src/stores.ts`, `src/words.ts`; scoring shared with head-to-head in `src/scoring.ts`.
-- Solo deals today's board (the same for everyone) until you've finished it, then random ones. A finished board
+- Solo's board sizes are `SIZES` in `stores.ts`, and a mode is named for its letters at that size (`modesFor`).
+  High scores and finished boards are per size. The board shrinks to fit (`--cell` in `GameGrid.svelte`).
+- Solo deals today's board (the same for everyone at that size) until you've finished it, then random ones. A finished board
   can be reviewed, so it's never dealt to you again: not by New Game, changing mode or reloading (`newGame` in `stores.ts`).
 - Both modes share their endgame, `src/endgame.ts`: once the letters run out, islands slide together, and
   a board with no familiar words (so no flowers) shuffles itself if that can offer at least two. Otherwise the game is over.
@@ -29,7 +31,7 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
   (the + and × buttons). Letting go of a drag submits in head-to-head and Two Minutes;
   the rest of solo waits for the +.
 - The bouquet (`src/bouquet.ts`, drawn by `Bouquet.svelte`) has a flower for every familiar word on the board. It's
-  feedback, not a hint: during play (`LiveBouquet.svelte`) a word lights up, in front of everything, only once it's been taken.
+  feedback, not a hint: during play (`LiveBouquet.svelte`) a word lights up, in front of the word list, only once it's been taken.
   `Review.svelte` steps back through a finished game in both modes. Solo keeps its boards in the `steps`
   store; head-to-head keeps one in each move, so a game's JSON must stay under the 60,000 the database allows.
 - Pinch zoom has to work everywhere, boards included (`touch-action: pinch-zoom`, never `none`), or

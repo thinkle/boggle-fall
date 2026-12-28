@@ -280,6 +280,7 @@
     --block-radius: calc(var(--cell) * 0.12);
     --block-font-size: calc(var(--cell) * 0.42);
     position: relative;
+    z-index: 2; /* in front of the flower just picked */
     flex: none;
     width: calc(var(--cell) * var(--size));
     height: calc(var(--cell) * var(--size));

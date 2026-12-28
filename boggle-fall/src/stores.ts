@@ -1,29 +1,38 @@
 let lastIndex = 1;
-const rowSize = 5;
-const gridLength = rowSize ** 2;
+
+export const SIZES = [4, 5, 6, 7, 8, 10]; // letters along each side
+const DEFAULT_SIZE = 5;
+let savedSize = Number(localStorage.getItem("size"));
+export let size: Writable<number> = writable(
+  SIZES.includes(savedSize) ? savedSize : DEFAULT_SIZE
+);
+size.subscribe(($size) => localStorage.setItem("size", String($size)));
 
 export const INFINITE = "∞ Words";
 export const TIMED = "Two Minutes!";
 export const TIME_LIMIT_MS = 2 * 60 * 1000;
-const DEFAULT_MODE = "75 Letters";
-/* How many letters each mode deals in all: two, three or four boards' worth */
-export const LETTER_LIMITS: { [mode: string]: number } = {
-  "50 Letters": 2 * gridLength,
-  [DEFAULT_MODE]: 3 * gridLength,
-  "100 Letters": 4 * gridLength,
-  [TIMED]: Infinity,
-  [INFINITE]: Infinity,
-};
-export const MODES = Object.keys(LETTER_LIMITS);
 
-/* One of MODES, or in old high scores a mode we no longer have */
+/* What there is to play on a board this size. The first few deal two, three or
+   four boards' worth of letters. */
+export const modesFor = (size: number) => [
+  ...[2, 3, 4].map((boards) => `${boards * size * size} Letters`),
+  TIMED,
+  INFINITE,
+];
+const DEFAULT_MODE = 1; // three boards' worth
+
+/* How many letters a mode deals in all */
+export const letterLimit = (mode: Mode) => parseInt(mode) || Infinity;
+
+/* One of modesFor a size, or in old high scores a mode we no longer have */
 type Mode = string;
 
-let localMode = localStorage.getItem("mode");
-let defaultMode: Mode =
-  localMode && MODES.includes(localMode) ? localMode : DEFAULT_MODE;
-
-export let mode: Writable<Mode> = writable(defaultMode);
+let savedMode = localStorage.getItem("mode");
+export let mode: Writable<Mode> = writable(
+  savedMode && modesFor(get(size)).includes(savedMode)
+    ? savedMode
+    : modesFor(get(size))[DEFAULT_MODE]
+);
 mode.subscribe(($mode) => localStorage.setItem("mode", $mode));
 
 export type Letter = {
@@ -96,6 +105,7 @@ export function toLetters(letters: Letter[]) {
 }
 
 export function replaceLetter(letter: Letter) {
+  let rowSize = get(size);
   letters.update(($letters) => {
     let idx = $letters.indexOf(letter);
     let row = Math.floor(idx / rowSize);
@@ -120,6 +130,7 @@ export function replaceLetter(letter: Letter) {
 
 export function areTouching(a: Letter, b: Letter) {
   let $letters = get(letters);
+  let rowSize = get(size);
   let idxA = $letters.indexOf(a);
   let idxB = $letters.indexOf(b);
   let rowA = Math.floor(idxA / rowSize);
@@ -160,7 +171,7 @@ export function redeal() {
 
 /* Once a word is gone, slide any islands together */
 export function closeGaps() {
-  letters.update(($letters) => joinIslands($letters, rowSize, (l) => !l.letter));
+  letters.update(($letters) => joinIslands($letters, get(size), (l) => !l.letter));
 }
 
 /* An arrangement of the letters left on the board that passes `good`, if there
@@ -215,12 +226,13 @@ export function startGame(seed: number, seedMode: "daily" | "random") {
   round.update((n) => n + 1);
 }
 
-/* Once you've finished a board you can review it, so it's never dealt to you again */
+/* Once you've finished a board you can review it, so it's never dealt to you again.
+   The same seed makes a different board at each size. */
 function isFinished(seed: number) {
-  return get(gameHistory).some((game) => game.seed === seed);
+  return get(gameHistory).some((g) => g.seed === seed && sizeOfGame(g) == get(size));
 }
 
-/* Today's board if you haven't finished it, then random ones for as long as you like */
+/* Today's board at this size if you haven't finished it, then random ones for as long as you like */
 export function newGame() {
   let today = generateDailySeed();
   if (!isFinished(today)) return startGame(today, "daily");
@@ -238,10 +250,19 @@ export function changeMode(newMode: Mode) {
   else startGame(prng.getSeed(), prng.mode);
 }
 
+/* A different size is a different board. Keep the kind of game, though: two boards'
+   worth of letters is still two boards' worth. */
+export function changeSize(newSize: number) {
+  let kind = modesFor(get(size)).indexOf(get(mode));
+  size.set(newSize);
+  mode.set(modesFor(newSize)[kind]);
+  newGame();
+}
+
 function generateInitialLetters() {
-  supply.set(LETTER_LIMITS[get(mode)]);
+  supply.set(letterLimit(get(mode)));
   let letters = [];
-  for (let i = 0; i < gridLength; i++) {
+  for (let i = 0; i < get(size) ** 2; i++) {
     letters.push(makeNewLetter());
     lastIndex++;
   }
@@ -260,9 +281,12 @@ export type GameHistory = {
   score: number;
   date: Date;
   mode: Mode;
+  size?: number; // missing from when they were all 5×5
   seed?: number;
   seedMode?: "daily" | "random";
 };
+
+export const sizeOfGame = (game: GameHistory) => game.size ?? 5;
 
 export let gameHistory: Writable<GameHistory[]> = writable([]);
 
@@ -282,10 +306,10 @@ gameHistory.subscribe(($history) => {
   localStorage.setItem("history", JSON.stringify($history));
 });
 
-export let bestGame = derived([gameHistory, mode], ([$gameHistory, $mode]) => {
+export let bestGame = derived([gameHistory, mode, size], ([$gameHistory, $mode, $size]) => {
   let highest: GameHistory | null = null;
   for (let h of $gameHistory) {
-    if (h.mode == $mode) {
+    if (h.mode == $mode && sizeOfGame(h) == $size) {
       if (!highest || h.score > highest.score) {
         highest = h;
       }
