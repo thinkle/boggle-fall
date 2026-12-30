@@ -775,6 +775,8 @@ lithol	abbreviation
 lockdown	added
 lockdowns	added
 longboard	added
+looneyier	not a word
+looneyies	not a word
 loq	abbreviation
 lovemaking	sexual
 ltd	abbreviation

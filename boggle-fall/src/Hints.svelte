@@ -22,9 +22,6 @@
 
   $: findWords($letters);
 
-  let bigWords: string[];
-  $: bigWords = words.filter((w) => w.length > 5);
-
   // No flowers means no words most people know. A rare one might be left, but nobody
   // should have to hunt for it.
   // Leave the board up for a moment, so a shuffle or the end isn't a surprise
@@ -45,86 +42,15 @@
       : setTimeout(() => ($gameOver = true), ENDING_MS);
   }
   onDestroy(() => clearTimeout(ending));
-
-  let allDone = false;
-  let reallyDone = false;
-
-  function doDoneReally() {
-    allDone = false;
-
-    $gameOver = true;
-  }
-  /* $: {
-    console.log("Words:", words);
-    console.log("Big words:", bigWords);
-  } */
 </script>
 
-<div>
-  {#if $gameOver}
-    <!-- nothing left to say -->
-  {:else if words.length == 0}
-    <div class="ending" role="status">
-      {shuffling ? "No flowers left. Shuffling!" : "No flowers left!"}
-    </div>
-  {:else if allDone}
-    <div class="pop-up">
-      <button class="close" on:click={() => (allDone = false)}>&times;</button>
-      <h2>Done Playing?</h2>
-      <div>There are {words.length} words on this grid!</div>
-      {#if bigWords.length}
-        <div>And {bigWords.length} of them are 6 letters or longer!</div>
-      {/if}
-      <div style="display:flex;gap:32px">
-        <button on:click={doDoneReally}>End Game</button>
-        <button
-          on:click={() => {
-            allDone = false;
-          }}>Keep Playing</button
-        >
-      </div>
-    </div>
-  {:else}
-    <button on:click={() => (allDone = true)} class="small"> ✓ </button>
-  {/if}
-</div>
+{#if !$gameOver && words.length == 0}
+  <div class="ending" role="status">
+    {shuffling ? "No flowers left. Shuffling!" : "No flowers left!"}
+  </div>
+{/if}
 
 <style>
-  .close {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-    width: 1em;
-    height: 1em;
-    display: grid;
-    place-content: center;
-    border-radius: 50%;
-  }
-  .pop-up > div {
-    width: 100%;
-  }
-  .pop-up {
-    --width: calc(min(400px, 90vw));
-    font-size: large;
-    position: fixed;
-    left: 50%;
-    top: 50%;
-    box-sizing: border-box;
-    margin-top: calc(var(--width) / -2);
-    margin-left: calc(var(--width) / -2);
-    padding: 42px;
-    width: var(--width);
-    min-height: var(--width);
-    gap: 8px;
-    background-color: green;
-    overflow: auto;
-    z-index: 999;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    align-items: center;
-    text-align: left;
-  }
   /* Clear of the board, so you can see what was left */
   .ending {
     position: fixed;
@@ -137,29 +63,5 @@
     font-size: 1.25rem;
     white-space: nowrap;
     z-index: 999;
-  }
-  .small {
-    font-size: small;
-    background-color: inherit;
-    border: 2px solid white;
-    color: white;
-    display: grid;
-    place-content: center;
-    margin: 4px;
-    padding: 4px;
-    height: 18px;
-    width: 18px;
-    border-radius: 50%;
-  }
-  ul {
-    max-height: 50px;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-  li {
-    list-style: none;
-    margin: 4px;
   }
 </style>

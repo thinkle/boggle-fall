@@ -18,6 +18,7 @@
 
 
   let reviewing = false;
+  $: limited = letterLimit($mode) < Infinity;
   $: leftOver = $letters.filter((l) => l.letter).length;
 
   let scores: { [key: string]: number } = {};
@@ -39,7 +40,7 @@
 <div>
   <h1>You scored {$score}</h1>
   <p>
-    {$words.length} word{$words.length == 1 ? "" : "s"}{#if letterLimit($mode) < Infinity}, {leftOver ||
+    {$words.length} word{$words.length == 1 ? "" : "s"}{#if limited}, {leftOver ||
         "no"} letter{leftOver == 1 ? "" : "s"} left on the board{/if}
   </p>
   {#if $bestGame}<h2>Your high score is {$bestGame.score}</h2>{/if}
@@ -54,7 +55,11 @@
 </div>
 {#if reviewing}
   <Review
-    steps={$steps.map((step) => ({ ...step, color: "#ff4488" }))}
+    steps={$steps.map((step) => ({
+      ...step,
+      color: "#ff4488",
+      stop: step.path.length ? undefined : limited ? "You gave up" : "You stopped",
+    }))}
     grow={growBouquet}
     on:close={() => (reviewing = false)}
   />

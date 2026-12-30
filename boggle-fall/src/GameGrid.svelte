@@ -27,6 +27,7 @@
   import { derived } from "svelte/store";
   import { isWord, scoreWord } from "./words";
   import Confirm from "./Confirm.svelte";
+  import GiveUp from "./GiveUp.svelte";
   import { createTracer } from "./tracer";
 
   let grid: HTMLDivElement;
@@ -251,13 +252,17 @@
     </div>
   {/each}
 </main>
-<Confirm
-  shown={$selected.length > 0 && !$sweeping}
-  {ready}
-  color="rgb(216, 0, 83)"
-  on:take={doFinishWord}
-  on:clear={resetInput}
-/>
+<div class="controls">
+  <Confirm
+    shown={$selected.length > 0 && !$sweeping}
+    {ready}
+    color="rgb(216, 0, 83)"
+    on:take={doFinishWord}
+    on:clear={resetInput}
+  />
+  <!-- Off to the side, so tapping the + twice can't hit it -->
+  <div class="give-up"><GiveUp /></div>
+</div>
 
 <style>
   :root {
@@ -301,6 +306,16 @@
     font-size: min(10px, calc(var(--cell) * 0.2));
     right: min(4px, 7%);
     bottom: min(4px, 7%);
+  }
+  .controls {
+    position: relative;
+  }
+  .give-up {
+    position: absolute;
+    right: 0;
+    inset-block: 0;
+    display: grid;
+    align-items: center; /* not a transform, which would trap the dialog in here */
   }
   .feedback-holder {
     height: 2em;

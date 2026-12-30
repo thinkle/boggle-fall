@@ -100,7 +100,7 @@
       <p>
         When the letters run out, nothing new falls, and islands slide together.
         If there are no flowers left, the board shuffles itself. The game ends
-        when shuffling can't make at least two.
+        when shuffling can't make at least two, or when you give up.
       </p>
     {:else if $mode == TIMED}
       <p>

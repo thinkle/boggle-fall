@@ -110,6 +110,14 @@ test("each word is kept with the board it came from, until the next game", () =>
   expect(get(game.steps)).toEqual([]);
 });
 
+test("giving up ends the game and keeps the board you left", () => {
+  let left = board().map((l) => l.letter).join("");
+  game.selected.set([board()[3]]);
+  game.giveUp();
+  expect(get(game.steps)).toEqual([{ board: left, path: [] }]);
+  expect([get(game.gameOver), get(game.selected)]).toEqual([true, []]);
+});
+
 const finish = () =>
   game.gameHistory.update((h) => [
     ...h,
