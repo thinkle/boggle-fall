@@ -139,18 +139,35 @@
   // Rounds saved before we kept the boards can't be looked back over
   $: kept = ($game?.moves ?? []).filter((m) => m.board);
   $: mine = kept.filter((m) => m.player == $you || m.tied.includes($you ?? -1));
+  $: stops = $game?.stops ?? [];
   $: lastMove = kept[kept.length - 1] ?? null;
   $: grow = growFor($game?.playedLength ?? 0);
   let reviewing: Reviewed[] | null = null;
   $: if ($game?.phase != "over") reviewing = null; // the next round has begun
+  const STOPS = { shuffle: "You voted to shuffle", stuck: "Everyone was stuck" };
+  /* These moves, and in among them the boards that everyone gave up on */
   function review(moves: Move[]) {
-    reviewing = moves.map((m) => ({
+    let all = $game?.moves ?? [];
+    let stopsAfter = (count: number): Reviewed[] =>
+      stops
+        .filter((s) => s.after == count)
+        .map((s) => ({ board: s.board, path: [], color: "", stop: STOPS[s.why] }));
+    reviewing = [
+      ...stopsAfter(0),
+      ...all.flatMap((m, i) => [
+        ...(moves.includes(m) ? [reviewed(m)] : []),
+        ...stopsAfter(i + 1),
+      ]),
+    ];
+  }
+  function reviewed(m: Move): Reviewed {
+    return {
       board: m.board,
       path: m.path,
       color: PLAYER_COLORS[m.player],
       name: [m.player, ...m.tied].map((p) => (p == $you ? "You" : players[p]?.name)).join(" = "),
       note: m.tied.length ? "same word, so nobody scored" : undefined,
-    }));
+    };
   }
 
   let count = 3;
@@ -297,9 +314,9 @@
           </section>
         {/each}
       </div>
-      {#if kept.length}
+      {#if kept.length || stops.length}
         <div class="votes">
-          {#if mine.length}
+          {#if mine.length || stops.length}
             <button on:click={() => review(mine)}>Review my choices</button>
           {/if}
           {#if mine.length < kept.length}

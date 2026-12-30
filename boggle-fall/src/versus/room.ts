@@ -30,6 +30,7 @@ import {
   type Move,
   type Phase,
   type Setting,
+  type Stop,
   type Tile,
   type Votes,
 } from "./rules";
@@ -41,6 +42,8 @@ export const CLASH_MS = 800;
 const MAX_NAME = 14;
 /* A game with nobody in it for this long is forgotten */
 export const ABANDONED_MS = 30 * 60 * 1000;
+/* People can shuffle as often as they like, but a game has to fit in the database */
+export const MAX_STOPS = 30;
 
 export type Seat = {
   token: string;
@@ -64,6 +67,7 @@ export type Room = {
   bag: Tile[];
   seats: Seat[];
   moves: Move[];
+  stops: Stop[]; // the latest few
   claims: Claim[];
   shuffles: number;
   agreed: boolean;
@@ -89,6 +93,7 @@ export function newRoom(now: number, open = false): Room {
     bag: [],
     seats: [],
     moves: [],
+    stops: [],
     claims: [],
     shuffles: 0,
     agreed: false,
@@ -158,6 +163,7 @@ export function view(room: Room, { token, here, now }: Context) {
       connected: here.has(token),
     })),
     moves: room.moves,
+    stops: room.stops,
     claims: room.claims,
     shuffles: room.shuffles,
     agreed: room.agreed,
@@ -244,6 +250,7 @@ export function createReferee(
     room.board = [];
     room.bag = [];
     room.moves = [];
+    room.stops = [];
     room.claims = [];
   }
 
@@ -352,6 +359,7 @@ export function createReferee(
     resetVotes(room);
     room.ended = null;
     room.moves = [];
+    room.stops = [];
     room.claims = [];
     room.shuffles = 0;
     room.phase = "countdown";
@@ -425,7 +433,12 @@ export function createReferee(
     let voters = inRound(room).filter((s) => ctx.here.has(s.token));
     // The board is about to change, which clears the votes anyway
     if (room.claims.length) return null;
+    let stop = { after: room.moves.length, board: boardText(room.board) };
+    const giveUp = (why: Stop["why"]) => {
+      room.stops = [...room.stops, { why, ...stop }].slice(-MAX_STOPS);
+    };
     if (voters.every((s) => s.stuck)) {
+      giveUp("stuck");
       end(room, "stuck");
       return null;
     }
@@ -433,7 +446,8 @@ export function createReferee(
     let wanted = voters.filter((s) => s.shuffle || s.stuck).length;
     let asked = voters.some((s) => s.shuffle);
     if (asked && wanted >= shuffleVotesNeeded(voters.length)) {
-      if (!stir(room, true)) resetVotes(room);
+      if (stir(room, true)) giveUp("shuffle");
+      else resetVotes(room);
     }
     return null;
   }

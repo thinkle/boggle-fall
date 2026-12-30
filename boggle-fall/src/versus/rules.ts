@@ -65,6 +65,13 @@ export type Move = {
   board: string;
   path: number[];
 };
+/* A board people gave up on, though it had words: they voted to shuffle it, or were
+   all stuck. For looking back. */
+export type Stop = {
+  why: "shuffle" | "stuck";
+  after: number; // how many moves came before it
+  board: string;
+};
 export type Attempt = { player: number; word: string };
 /* A word someone has made but not yet been given: a better one can take it */
 export type Claim = Move & {
@@ -88,6 +95,7 @@ export type GameState = {
   // Anyone waiting comes after everyone in the round
   players: Player[];
   moves: Move[];
+  stops: Stop[];
   claims: Claim[]; // never share a letter
   shuffles: number;
   agreed: boolean; // whether the last shuffle was voted for
