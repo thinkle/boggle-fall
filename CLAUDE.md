@@ -33,7 +33,7 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
 - The bouquet (`src/bouquet.ts`, drawn by `Bouquet.svelte`) has a flower for every familiar word on the board. It's
   feedback, not a hint: during play (`LiveBouquet.svelte`) a word lights up, in front of the word list, only once it's been taken.
   `Review.svelte` steps back through a finished game in both modes. Solo keeps its boards in the `steps`
-  store; head-to-head keeps one in each move, and in `stops` the latest boards people gave up on
+  store, with an empty path for the one you gave up on (`GiveUp.svelte`); head-to-head keeps one in each move, and in `stops` the latest boards people gave up on
   (voted to shuffle, or everyone stuck), which the review shows in their place among the moves. So a game's JSON must stay under the 60,000 the database allows.
 - Pinch zoom has to work everywhere, boards included (`touch-action: pinch-zoom`, never `none`), or
   iPhone users who've zoomed in can't get back out. Safari ignores attempts to turn zoom off.

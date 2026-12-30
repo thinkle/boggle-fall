@@ -323,13 +323,21 @@ export let score = writable(0);
 
 export let bestCurrentScore = writable(0);
 
-/* Every word taken this game and the board it came from, for looking back over */
+/* Every word taken this game and the board it came from, for looking back over. If
+   you gave up, the last is the board you left, with an empty path. */
 export let steps: Writable<Step[]> = writable([]);
 
 export function recordStep() {
   let $letters = get(letters);
   let path = get(selected).map((l) => $letters.indexOf(l));
   steps.update(($steps) => [...$steps, { board: boardText($letters), path }]);
+}
+
+/* Stop with words still on the board */
+export function giveUp() {
+  selected.set([]);
+  recordStep();
+  gameOver.set(true);
 }
 
 // The page's address says which board to deal, so reloading could bring back a finished one
