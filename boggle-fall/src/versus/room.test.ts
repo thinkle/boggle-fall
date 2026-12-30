@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ABANDONED_MS, CLASH_MS, createReferee, newRoom, pickPublic, readRoom, view, type Room } from "./room";
+import { ABANDONED_MS, CLASH_MS, MAX_STOPS, createReferee, newRoom, pickPublic, readRoom, view, type Room } from "./room";
 import { MAX_PLAYERS, PUBLIC_PLAYERS, findAnyWord, hasWords, makeDictionary, tilesFor } from "./rules";
 
 const POINTS: Record<string, number> = {
@@ -185,6 +185,39 @@ describe("votes and endings", () => {
     let room = playing();
     for (let t of everyone) referee.vote(room, at(t, 0), { stuck: true });
     expect(room).toMatchObject({ phase: "over", ended: "stuck" });
+  });
+  test("the boards people gave up on are kept for the review", () => {
+    let room = playing();
+    const all = (ballot: { stuck?: boolean; shuffle?: boolean }) => {
+      for (let t of everyone) referee.vote(room, at(t, CLASH_MS), ballot);
+    };
+    all({ shuffle: true });
+    expect(room.stops).toEqual([{ why: "shuffle", after: 0, board: "catxsxdog" }]);
+
+    room = playing();
+    referee.claim(room, at("a", 0), DOG);
+    referee.tick(room, at("a", CLASH_MS));
+    let left = room.board.map((t) => t?.letter).join("");
+    all({ stuck: true });
+    expect(room.stops).toEqual([{ why: "stuck", after: 1, board: left }]);
+    expect(view(room, at("a", CLASH_MS)).state.stops).toEqual(room.stops);
+
+    referee.start(room, at("a", CLASH_MS));
+    expect(room.stops).toEqual([]);
+  });
+  test("only so many are kept, so the game still fits in the database", () => {
+    let room = playing();
+    for (let i = 0; i < MAX_STOPS + 5; i++) {
+      for (let t of everyone) referee.vote(room, at(t, 0), { shuffle: true });
+    }
+    expect([room.shuffles, room.stops.length]).toEqual([MAX_STOPS + 5, MAX_STOPS]);
+  });
+  test("a shuffle nobody chose isn't kept, since there was nothing to miss", () => {
+    let room = { ...playing(""), size: 4 };
+    room.board = [..."d...o...gx..scta"].map((l, i) => (l == "." ? null : { id: i + 1, letter: l }));
+    referee.claim(room, at("a", 0), [1, 5, 9]);
+    referee.tick(room, at("a", CLASH_MS));
+    expect([room.shuffles, room.stops]).toEqual([1, []]);
   });
   test("a word in progress is settled before the round can end", () => {
     let room = playing();

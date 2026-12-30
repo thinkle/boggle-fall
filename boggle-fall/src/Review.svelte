@@ -4,12 +4,14 @@
     name?: string; // whose word it was, if not yours
     color: string;
     note?: string;
+    stop?: string; // why nobody took a word from this board; the path is empty
   };
 </script>
 
 <script lang="ts">
   /* Play a finished game back a word at a time. You see what was chosen, then the
-     best there was, and can tap any other flower to see its word. */
+     best there was, and can tap any other flower to see its word. Boards that
+     people gave up on are in there too, to show what they missed. */
   import { createEventDispatcher, onDestroy } from "svelte";
   import Bouquet from "./Bouquet.svelte";
   import { GAP, samePath, type Grow, type Stem } from "./bouquet";
@@ -93,7 +95,7 @@
 
 <div class="review" role="dialog" aria-label="Review the game">
   <header>
-    <span>Word {at + 1} of {steps.length}</span>
+    <span>{at + 1} of {steps.length}</span>
     <button class="close" on:click={() => dispatch("close")} aria-label="Close">×</button>
   </header>
 
@@ -110,6 +112,7 @@
     </div>
 
     <div class="words" aria-live="polite">
+      {#if step.stop}<strong>{step.stop}</strong>{/if}
       {#if chosen}
         <button
           class:on={looking == "chosen"}
@@ -145,7 +148,9 @@
       {/if}
     </div>
     <p>
-      {#if gotBest && showBest}
+      {#if step.stop}
+        {bouquet.words.length} word{bouquet.words.length == 1 ? " was" : "s were"} there
+      {:else if gotBest && showBest}
         The best of {bouquet.words.length} words!
       {:else}
         #{rank} of {bouquet.words.length} words
@@ -234,7 +239,7 @@
     stroke-linejoin: round;
     opacity: 0.45;
   }
-  .words { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 58px; }
+  .words { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; min-height: 58px; }
   .words button {
     padding: 4px 10px 6px;
     border: 2px solid transparent;
