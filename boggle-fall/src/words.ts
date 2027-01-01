@@ -1,9 +1,10 @@
 import wordList from "./wordsEn.txt?raw";
-import { gardener } from "./bouquet";
+import { gardener, type Grow } from "./bouquet";
 import { MIN_CHOICES } from "./endgame";
 import { familiar } from "./familiar";
 import { hasWords } from "./versus/rules";
-import type { Letter } from "./stores";
+import { derived, get } from "svelte/store";
+import { LENGTHS, minLength, type Letter } from "./stores";
 import { computeLetterValues, getMultiplier, scoreWordWith } from "./scoring";
 let words = wordList.split("\n").map((line) => line.replace(/\s/g, ""));
 
@@ -58,11 +59,18 @@ for (let i = 1; i < 25; i++) {
   console.log("Word of length", i, "multiplier=", getMultiplier(word));
 }
 
-const MIN_LENGTH = 2;
-export const growBouquet = gardener(() => familiar, MIN_LENGTH, scoreWord);
+/* Whether a word counts in the game being played */
+export const counts = derived(
+  minLength,
+  ($minLength) => (word: string) => word.length >= $minLength && isWord(word)
+);
+
+const gardeners = new Map(LENGTHS.map((n) => [n, gardener(() => familiar, n, scoreWord)]));
+/* Grows a bouquet of the words long enough to count */
+export const growBouquet = derived(minLength, ($minLength) => gardeners.get($minLength) as Grow);
 
 /* Whether a shuffled board is worth playing */
-export function hasChoice(letters: Letter[]) {
+export function hasChoice(letters: Letter[], choices = MIN_CHOICES) {
   let board = letters.map((l) => (l.letter ? l : null));
-  return hasWords(board, familiar, MIN_LENGTH, MIN_CHOICES);
+  return hasWords(board, familiar, get(minLength), choices);
 }

@@ -9,6 +9,9 @@
     SIZES,
     TIMED,
     letterLimit,
+    LENGTHS,
+    minLength,
+    changeLength,
     changeMode,
     changeSize,
     supply,
@@ -61,6 +64,15 @@
       <option value={n}>{n}×{n}</option>
     {/each}
   </select>
+  <select
+    value={$minLength}
+    on:change={(e) => changeLength(Number(e.currentTarget.value))}
+    aria-label="Shortest word allowed"
+  >
+    {#each LENGTHS as n}
+      <option value={n}>{n}+</option>
+    {/each}
+  </select>
   <select value={$mode} on:change={pickMode} aria-label="Game mode">
     {#each modesFor($size) as m (m)}
       <option value={m}>{maybeShorten(m, innerWidth)}</option>
@@ -90,7 +102,7 @@
         <br />before you stop?
       {/if}
     </h2>
-    <p>Swipe to make words by connecting adjacent letters.</p>
+    <p>Swipe to make words by connecting adjacent letters. They need at least {$minLength} letters.</p>
     <p>Longer words and rarer letters get you more points.</p>
     <p>
       After you use letters, they fall into your word list and new letters fall

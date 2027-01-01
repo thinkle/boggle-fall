@@ -22,7 +22,8 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
   and Two Minutes, where the letters never run out.
 - Solo: `src/App.svelte`, `src/stores.ts`, `src/words.ts`; scoring shared with head-to-head in `src/scoring.ts`.
 - Solo's board sizes are `SIZES` in `stores.ts`, and a mode is named for its letters at that size (`modesFor`).
-  High scores and finished boards are per size. The board shrinks to fit (`--cell` in `GameGrid.svelte`).
+  `minLength` is the shortest word allowed (3, 4 or 5). High scores are per size, length and mode; finished boards are per size
+  only. Scores from when two letters were allowed are under 2+ if they used any. The board shrinks to fit (`--cell` in `GameGrid.svelte`).
 - Solo deals today's board (the same for everyone at that size) until you've finished it, then random ones. A finished board
   can be reviewed, so it's never dealt to you again: not by New Game, changing mode or reloading (`newGame` in `stores.ts`).
 - Both modes share their endgame, `src/endgame.ts`: once the letters run out, islands slide together, and

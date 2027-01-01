@@ -25,7 +25,7 @@
   import { flip } from "svelte/animate";
   import { fly } from "svelte/transition";
   import { derived } from "svelte/store";
-  import { isWord, scoreWord } from "./words";
+  import { counts, scoreWord } from "./words";
   import Confirm from "./Confirm.svelte";
   import GiveUp from "./GiveUp.svelte";
   import { createTracer } from "./tracer";
@@ -38,7 +38,7 @@
   let lastScore = 0;
   let lastWord = "";
   $: selectedWord = toLetters($selected);
-  $: ready = selectedWord.length > 1 && isWord(selectedWord);
+  $: ready = $counts(selectedWord);
 
   function doFinishWord() {
     let wordString = toLetters($selected);
@@ -109,7 +109,7 @@
     release: () => {
       // Not `ready`, which may not have caught up with the last letter yet
       let word = toLetters($selected);
-      if (word.length < 2 || !isWord(word)) resetInput();
+      if (!$counts(word)) resetInput();
       else if ($mode == TIMED) doFinishWord();
     },
   });

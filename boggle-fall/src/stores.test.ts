@@ -184,6 +184,49 @@ test("each size has its own board for today and its own high score", () => {
   expect(game.prng.getSeed()).not.toBe(today);
 });
 
+test("each shortest word has its own high score, and is remembered", async () => {
+  expect(get(game.minLength)).toBe(3);
+  let before = board().map((l) => l.letter);
+  game.changeLength(5);
+  expect(board().map((l) => l.letter)).toEqual(before);
+  game.gameHistory.update((h) => [
+    ...h,
+    { words: ["crane"], score: 9, date: new Date(), mode: get(game.mode), size: 5, minLength: 5 },
+  ]);
+  expect(get(game.bestGame)?.score).toBe(9);
+  game.changeLength(4);
+  expect(get(game.bestGame)).toBeNull();
+  vi.resetModules();
+  game = await import("./stores");
+  expect(get(game.minLength)).toBe(4);
+});
+
+test("old games that used two-letter words don't count as 3+", () => {
+  let old = { date: new Date(), mode: "75 Letters", seed: 1 };
+  game.gameHistory.set([
+    { ...old, words: ["go", "crane"], score: 80 },
+    { ...old, words: ["cat", "crane"], score: 40 },
+  ]);
+  expect(get(game.bestGame)?.score).toBe(40);
+});
+
+test("only words long enough count, or get a flower", async () => {
+  let { counts, growBouquet } = await import("./words");
+  let text = "cat" + "xes" + "xxx"; // cat, cats, east...
+  for (let n of game.LENGTHS) {
+    game.changeLength(n);
+    expect(["go", "cat", "cats", "crane"].filter(get(counts)).length).toBe(6 - n);
+    expect(get(growBouquet)(text).words.every((w) => w.length >= n)).toBe(true);
+  }
+});
+
+test("a redeal goes on until the board will do", () => {
+  let tries = 0;
+  game.redeal(() => ++tries == 4);
+  expect(tries).toBe(4);
+  expect([onBoard(), get(game.supply)]).toEqual([25, 50]);
+});
+
 test("scores from before there were sizes count as 5×5", () => {
   game.gameHistory.set([{ words: [], score: 40, date: new Date(), mode: "75 Letters", seed: 1 }]);
   expect(get(game.bestGame)?.score).toBe(40);

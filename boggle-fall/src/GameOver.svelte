@@ -60,7 +60,7 @@
       color: "#ff4488",
       stop: step.path.length ? undefined : limited ? "You gave up" : "You stopped",
     }))}
-    grow={growBouquet}
+    grow={$growBouquet}
     on:close={() => (reviewing = false)}
   />
 {/if}

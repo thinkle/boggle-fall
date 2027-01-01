@@ -17,6 +17,7 @@
     toLetters,
     gameHistory,
     mode,
+    minLength,
     size,
     gameOver,
     prng,
@@ -35,6 +36,7 @@
         date: new Date(),
         mode: $mode,
         size: $size,
+        minLength: $minLength,
         seed: prng.getSeed(),
         seedMode: prng.mode,
       },
@@ -52,7 +54,7 @@
       {#key $round}<GameGrid />{/key}
       <LiveBouquet
         board={boardText($letters)}
-        grow={growBouquet}
+        grow={$growBouquet}
         last={$steps.at(-1) ?? null}
         color="#ff4488"
       />

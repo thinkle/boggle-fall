@@ -5,7 +5,7 @@
   import { growBouquet } from "./words";
 
   let asking = false;
-  $: words = growBouquet(boardText($letters)).words;
+  $: words = $growBouquet(boardText($letters)).words;
   $: long = words.filter((w) => w.length > 5).length;
   // Where the letters never run out, stopping isn't giving up
   $: action = letterLimit($mode) < Infinity ? "Give up" : "End game";

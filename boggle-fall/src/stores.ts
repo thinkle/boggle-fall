@@ -8,6 +8,13 @@ export let size: Writable<number> = writable(
 );
 size.subscribe(($size) => localStorage.setItem("size", String($size)));
 
+export const LENGTHS = [3, 4, 5]; // choices for the shortest word allowed
+let savedLength = Number(localStorage.getItem("minLength"));
+export let minLength: Writable<number> = writable(
+  LENGTHS.includes(savedLength) ? savedLength : LENGTHS[0]
+);
+minLength.subscribe(($length) => localStorage.setItem("minLength", String($length)));
+
 export const INFINITE = "∞ Words";
 export const TIMED = "Two Minutes!";
 export const TIME_LIMIT_MS = 2 * 60 * 1000;
@@ -159,14 +166,16 @@ function makeNewLetter() {
   };
 }
 
-/* Swap every letter on the board for a new one, leaving the gaps alone and the
-   supply as it was. For a board with no words while there are letters to come. */
-export function redeal() {
-  letters.update(($letters) =>
-    $letters.map((l) =>
-      l.letter ? { id: ++lastIndex, letter: getRandomLetter() } : l
-    )
-  );
+/* Swap every letter on the board for a new one until it passes `good`, leaving the
+   gaps alone and the supply as it was. For a board with no words while there are
+   letters to come. */
+export function redeal(good: (letters: Letter[]) => boolean = () => true) {
+  let board = get(letters);
+  for (let i = 0; i < SHUFFLE_TRIES; i++) {
+    board = board.map((l) => (l.letter ? { id: ++lastIndex, letter: getRandomLetter() } : l));
+    if (good(board)) break;
+  }
+  letters.set(board);
 }
 
 /* Once a word is gone, slide any islands together */
@@ -246,6 +255,16 @@ export function newGame() {
    begin again on the same board, unless you've finished it */
 export function changeMode(newMode: Mode) {
   mode.set(newMode);
+  restart();
+}
+
+/* The same goes for how short a word can be */
+export function changeLength(newLength: number) {
+  minLength.set(newLength);
+  restart();
+}
+
+function restart() {
   if (isFinished(prng.getSeed())) newGame();
   else startGame(prng.getSeed(), prng.mode);
 }
@@ -282,11 +301,16 @@ export type GameHistory = {
   date: Date;
   mode: Mode;
   size?: number; // missing from when they were all 5×5
+  minLength?: number; // missing from when two letters were enough
   seed?: number;
   seedMode?: "daily" | "random";
 };
 
 export const sizeOfGame = (game: GameHistory) => game.size ?? 5;
+
+/* An old game with no two-letter words in it would have been fine as a 3+ one */
+export const lengthOfGame = (game: GameHistory) =>
+  game.minLength ?? (game.words.some((w) => w.length < 3) ? 2 : 3);
 
 export let gameHistory: Writable<GameHistory[]> = writable([]);
 
@@ -306,17 +330,20 @@ gameHistory.subscribe(($history) => {
   localStorage.setItem("history", JSON.stringify($history));
 });
 
-export let bestGame = derived([gameHistory, mode, size], ([$gameHistory, $mode, $size]) => {
-  let highest: GameHistory | null = null;
-  for (let h of $gameHistory) {
-    if (h.mode == $mode && sizeOfGame(h) == $size) {
-      if (!highest || h.score > highest.score) {
-        highest = h;
+export let bestGame = derived(
+  [gameHistory, mode, size, minLength],
+  ([$gameHistory, $mode, $size, $minLength]) => {
+    let highest: GameHistory | null = null;
+    for (let h of $gameHistory) {
+      if (h.mode == $mode && sizeOfGame(h) == $size && lengthOfGame(h) == $minLength) {
+        if (!highest || h.score > highest.score) {
+          highest = h;
+        }
       }
     }
+    return highest;
   }
-  return highest;
-});
+);
 export let gameOver = writable(false);
 
 export let score = writable(0);

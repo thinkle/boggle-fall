@@ -1,19 +1,32 @@
 <script lang="ts">
   import { fade } from "svelte/transition";
   import { getDateFromSeed } from "./pseudorandom";
-  import { SIZES, gameHistory, mode, modesFor, size, sizeOfGame } from "./stores";
+  import {
+    LENGTHS,
+    SIZES,
+    gameHistory,
+    lengthOfGame,
+    minLength,
+    mode,
+    modesFor,
+    size,
+    sizeOfGame,
+  } from "./stores";
   import type { GameHistory } from "./stores";
 
-  const SHOWN = 10; // per mode
+  const SHOWN = 10; // of each kind
 
-  const title = (size: number, mode: string) => `${size}×${size}, ${mode}`;
-  const ALL = SIZES.flatMap((n) => modesFor(n).map((m) => title(n, m)));
+  const title = (size: number, length: number, mode: string) =>
+    `${size}×${size}, ${length}+, ${mode}`;
+  const ALL = SIZES.flatMap((n) =>
+    LENGTHS.flatMap((length) => modesFor(n).map((m) => title(n, length, m)))
+  );
 
   let gamesByMode: { [key: string]: GameHistory[] } = {};
   $: {
     gamesByMode = {};
     for (let g of $gameHistory) {
-      if (g.score) (gamesByMode[title(sizeOfGame(g), g.mode)] ||= []).push(g);
+      if (g.score) (gamesByMode[title(sizeOfGame(g), lengthOfGame(g), g.mode)] ||= []).push(g);
     }
     for (let games of Object.values(gamesByMode)) {
       games.sort((a, b) => b.score - a.score);
@@ -21,7 +34,7 @@
   }
   // The mode you're playing, then the rest. Modes we used to have come last,
   // so nobody loses their old scores.
-  $: modes = [...new Set([title($size, $mode), ...ALL, ...Object.keys(gamesByMode)])].filter(
+  $: modes = [...new Set([title($size, $minLength, $mode), ...ALL, ...Object.keys(gamesByMode)])].filter(
     (m) => gamesByMode[m]
   );
 
