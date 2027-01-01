@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { createEventDispatcher, onDestroy } from "svelte";
   import { fly, scale } from "svelte/transition";
   import LetterBlock from "../lib/LetterBlock.svelte";
   import Confirm from "../Confirm.svelte";
@@ -8,7 +8,7 @@
   import WordScore from "../WordScore.svelte";
   import { claim as submitClaim, rejection, setTracing } from "./connection";
   import { soloOnly } from "../soloWords";
-  import { dictionary, whyNot } from "./dictionary";
+  import { dictionary, score, whyNot } from "./dictionary";
   import {
     findPath,
     resolvePath,
@@ -23,6 +23,9 @@
   export let state: GameState;
   export let seat: number;
   export let watching = false;
+  export let cutLine = 0; // the fewest points that count, in The Cut
+
+  const dispatch = createEventDispatcher<{ miss: string }>();
 
   const NOTICE_MS = 1800;
   const SWEEP_MS = 400;
@@ -39,7 +42,8 @@
   $: size = sizeOf(board);
   $: minLength = state.minLength;
   $: word = toWord(resolvePath(board, path) ?? []);
-  $: ready = word.length >= minLength && dictionary.words.has(word);
+  $: real = word.length >= minLength && dictionary.words.has(word);
+  $: ready = real && score(word) >= cutLine;
 
   function say(text: string, who: number | null = null, share = 0) {
     notice = text;
@@ -67,6 +71,7 @@
   /* The board changed under us: announce it, and drop a path that broke */
   let seenMoves = state.moves.length;
   let seenShuffles = state.shuffles;
+  let seenLowered = state.lowered;
   function onState(s: GameState) {
     let broken = path.length > 0 && !resolvePath(s.board, path);
     if (s.moves.length > seenMoves) {
@@ -81,6 +86,8 @@
     if (s.shuffles > seenShuffles) {
       say(s.agreed ? "Shuffled!" : "No flowers left. Shuffled!");
     }
+    if (s.lowered > seenLowered) say("The cut is lower!");
+    seenLowered = s.lowered;
     seenMoves = s.moves.length;
     seenShuffles = s.shuffles;
     if (broken) clear();
@@ -103,9 +110,18 @@
       say(`You need ${minLength}+ letters`);
     } else if (!dictionary.words.has(attempt)) {
       say(whyNot(attempt));
+    } else if (score(attempt) < cutLine) {
+      say(`${attempt.toUpperCase()} is ${score(attempt)}. The cut is ${cutLine}`);
+      dispatch("miss", attempt);
     } else {
       submitClaim(path);
     }
+    clear();
+  }
+
+  /* Tapped out and then dropped: it still shows where a near miss came */
+  function drop() {
+    if (real && !ready) dispatch("miss", word);
     clear();
   }
 
@@ -192,6 +208,7 @@
       <span class="clean">Clean mode</span>
     {:else}
       <WordScore {word} />
+      {#if real && !ready && !$sweeping}<span class="clean under">Under the cut</span>{/if}
     {/if}
   {/if}
 </div>
@@ -251,12 +268,13 @@
     {ready}
     color="var(--p{seat})"
     on:take={submit}
-    on:clear={clear}
+    on:clear={drop}
   />
 {/if}
 
 <style>
   .clean { font-size: 1rem; padding: 2px 10px; border: 1px solid; border-radius: 99px; }
+  .under { margin-left: 40px; } /* clear of the bonus */
   .word {
     height: 2.5rem;
     display: flex;

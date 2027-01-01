@@ -4,10 +4,13 @@
    No Firebase in here; every function edits the room it's given and returns a
    reason when the answer is no. */
 import { MIN_CHOICES, SHUFFLE_TRIES, shuffled } from "../endgame";
-import { boardText } from "../bouquet";
+import { boardText, gardener, type Grow } from "../bouquet";
+import { cutFor } from "../cut";
 import { letterbank } from "../letterbank";
 import {
   BOARD_SIZES,
+  CUT,
+  CUT_LENGTH,
   DEFAULT_LENGTH,
   DEFAULT_SIZE,
   MAX_PLAYERS,
@@ -18,7 +21,7 @@ import {
   hasWords,
   removeTiles,
   resolvePath,
-  shuffleVotesNeeded,
+  votesNeeded,
   tilesFor,
   toWord,
   winningVote,
@@ -51,6 +54,7 @@ export type Seat = {
   score: number;
   stuck: boolean;
   shuffle: boolean;
+  lower: boolean;
   waiting: boolean;
   votes: Votes;
 };
@@ -60,6 +64,8 @@ export type Room = {
   ended: Ending | null;
   minLength: number; // these two are set by the votes when a round starts
   size: number;
+  cutting: boolean; // playing The Cut, which shares a vote with minLength
+  lowered: number; // how many times the cut has been lowered for this board
   startAt: number; // when the countdown ends
   updated: number;
   nextId: number;
@@ -86,6 +92,8 @@ export function newRoom(now: number, open = false): Room {
     ended: null,
     minLength: DEFAULT_LENGTH,
     size: DEFAULT_SIZE,
+    cutting: false,
+    lowered: 0,
     startAt: 0,
     updated: now,
     nextId: 1,
@@ -107,7 +115,7 @@ export function readRoom(saved: string, now: number): Room {
   try {
     let read: Room = { ...blank, ...JSON.parse(saved) };
     read.seats = read.seats.map((s) => ({
-      ...{ score: 0, stuck: false, shuffle: false, waiting: false, votes: {} },
+      ...{ score: 0, stuck: false, shuffle: false, lower: false, waiting: false, votes: {} },
       ...s,
     }));
     read.moves = read.moves.map((m) => ({
@@ -140,7 +148,8 @@ function deserted(room: Room, here: Set<string>) {
 /* Only people who are here get a say */
 function favored(room: Room, here: Set<string>, setting: Setting) {
   let ballots = room.seats.filter((s) => here.has(s.token)).map((s) => s.votes);
-  return winningVote(ballots, setting, room[setting]);
+  let current = setting == "minLength" && room.cutting ? CUT : room[setting];
+  return winningVote(ballots, setting, current);
 }
 
 export function view(room: Room, { token, here, now }: Context) {
@@ -155,6 +164,8 @@ export function view(room: Room, { token, here, now }: Context) {
     minLength: between ? favored(room, here, "minLength") : room.minLength,
     size: between ? favored(room, here, "size") : room.size,
     playedLength: room.minLength,
+    cutting: room.cutting,
+    lowered: room.lowered,
     // Don't let anyone read the board early
     board: phase == "countdown" ? room.board.map(() => null) : room.board,
     bagCount: room.bag.length,
@@ -188,11 +199,13 @@ export function pickPublic(games: { room: Room | null; people: number }[]) {
 }
 
 /* `dict` is every word that counts. A board is only as good as its `familiar` ones:
-   it's finished when they run out, and the best of them is the word to beat. */
+   it's finished when they run out, and the best of them is the word to beat. `growFor`
+   gives a bouquet for each length of game, which is what the cut goes by. */
 export function createReferee(
   dict: Dictionary,
   score: (word: string) => number,
-  familiar = dict
+  familiar = dict,
+  growFor: (minLength: number) => Grow = (n) => gardener(() => familiar, n, score)
 ) {
   const letters = letterbank.toLowerCase().replace(/[^a-z]/g, "");
   const inRound = (room: Room) => room.seats.filter((s) => !s.waiting);
@@ -201,9 +214,14 @@ export function createReferee(
     return !!findAnyWord(board, familiar, room.minLength);
   }
 
-  /* A new board means a new look: forget who was stuck or wanted a shuffle */
+  /* The fewest points that count on this board, or 0 if they all do */
+  const cutLine = (room: Room) =>
+    room.cutting ? cutFor(growFor(room.minLength)(boardText(room.board)), room.lowered).line : 0;
+  const howLow = ({ lowered }: Room) => (lowered ? { lowered } : {});
+
+  /* A new board, or a lower cut, means a new look: forget who was stuck or wanted a change */
   function resetVotes(room: Room) {
-    for (let s of room.seats) s.stuck = s.shuffle = false;
+    for (let s of room.seats) s.stuck = s.shuffle = s.lower = false;
   }
 
   /* Swap letters around, and with the bag while it lasts. The gaps stay put.
@@ -216,6 +234,7 @@ export function createReferee(
       room.board = board;
       room.bag = pool;
       room.shuffles++;
+      room.lowered = 0;
       room.agreed = agreed;
       resetVotes(room);
       return true;
@@ -282,6 +301,7 @@ export function createReferee(
     room.seats[move.player].score += move.points;
     room.moves.push(move);
     ({ board: room.board, bag: room.bag } = removeTiles(room.board, tiles, room.bag));
+    room.lowered = 0;
     resetVotes(room);
     // With another word still to come, it's too soon to call the board dead
     if (!room.claims.length) settle(room);
@@ -302,7 +322,9 @@ export function createReferee(
     refresh(room, ctx);
     if (forgotten) {
       reset(room, ctx);
-      if (theirs) Object.assign(room, { minLength: DEFAULT_LENGTH, size: DEFAULT_SIZE });
+      if (theirs) {
+        Object.assign(room, { minLength: DEFAULT_LENGTH, size: DEFAULT_SIZE, cutting: false });
+      }
     }
     let cleanName = name.trim().slice(0, MAX_NAME) || "Player";
     let old = room.seats.find((s) => s.token == ctx.token);
@@ -332,6 +354,7 @@ export function createReferee(
         score: 0,
         stuck: false,
         shuffle: false,
+        lower: false,
         waiting: true,
         votes: {},
       });
@@ -345,7 +368,10 @@ export function createReferee(
     if (midGame(room, ctx)) return null;
     let seats = room.seats.filter((s) => ctx.here.has(s.token));
     if (seats.length < 2) return "You need at least two players";
-    room.minLength = favored(room, ctx.here, "minLength");
+    let shortest = favored(room, ctx.here, "minLength");
+    room.cutting = shortest == CUT;
+    room.minLength = room.cutting ? CUT_LENGTH : shortest;
+    room.lowered = 0;
     room.size = favored(room, ctx.here, "size");
     for (let s of seats) {
       s.score = 0;
@@ -383,6 +409,8 @@ export function createReferee(
     if (word.length < room.minLength) return `You need ${room.minLength}+ letters`;
     if (!dict.words.has(word)) return `${word.toUpperCase()} isn't a word`;
     let points = score(word);
+    let line = cutLine(room);
+    if (points < line) return `${word.toUpperCase()} is ${points}. The cut is ${line}`;
     let best = Math.max(points, bestScore(room.board, familiar, room.minLength, score));
     let mine: Claim = {
       id: room.nextId++,
@@ -395,6 +423,7 @@ export function createReferee(
       board: boardText(room.board),
       path: ids.map((id) => room.board.findIndex((t) => t?.id == id)),
       tiles: ids,
+      ...howLow(room),
       due: ctx.now + CLASH_MS,
     };
     let rivals = room.claims.filter((c) => c.tiles.some((id) => ids.includes(id)));
@@ -419,12 +448,12 @@ export function createReferee(
     return null;
   }
 
-  /* Say you're stuck, or that you'd like a shuffle. Anyone who's dropped out
+  /* Say you're stuck, or that you'd like a shuffle or a lower cut. Anyone who's dropped out
      goes along with the rest. */
   function vote(
     room: Room,
     ctx: Context,
-    ballot: Partial<Pick<Seat, "stuck" | "shuffle">>
+    ballot: Partial<Pick<Seat, "stuck" | "shuffle" | "lower">>
   ): Refusal {
     refresh(room, ctx);
     let seat = room.seats.find((s) => s.token == ctx.token);
@@ -433,19 +462,27 @@ export function createReferee(
     let voters = inRound(room).filter((s) => ctx.here.has(s.token));
     // The board is about to change, which clears the votes anyway
     if (room.claims.length) return null;
-    let stop = { after: room.moves.length, board: boardText(room.board) };
+    let stop = { after: room.moves.length, board: boardText(room.board), ...howLow(room) };
     const giveUp = (why: Stop["why"]) => {
       room.stops = [...room.stops, { why, ...stop }].slice(-MAX_STOPS);
     };
-    if (voters.every((s) => s.stuck)) {
+    // Being stuck counts as a yes, once someone asks: a change can only help
+    const agreed = (to: "shuffle" | "lower") =>
+      voters.some((s) => s[to]) &&
+      voters.filter((s) => s[to] || s.stuck).length >= votesNeeded(voters.length);
+    let allStuck = voters.every((s) => s.stuck);
+    // It's too soon to call it over while there are words the cut is keeping out
+    if ((allStuck || agreed("lower")) && cutLine(room)) {
+      room.lowered++;
+      resetVotes(room);
+      return null;
+    }
+    if (allStuck) {
       giveUp("stuck");
       end(room, "stuck");
       return null;
     }
-    // Being stuck counts as a yes, once someone asks: a new board can only help
-    let wanted = voters.filter((s) => s.shuffle || s.stuck).length;
-    let asked = voters.some((s) => s.shuffle);
-    if (asked && wanted >= shuffleVotesNeeded(voters.length)) {
+    if (agreed("shuffle")) {
       if (stir(room, true)) giveUp("shuffle");
       else resetVotes(room);
     }
@@ -463,7 +500,7 @@ export function createReferee(
     if (deserted(room, ctx.here)) reset(room, ctx);
     let seat = room.seats.find((s) => s.token == ctx.token);
     if (!seat) return null;
-    if (minLength && WORD_LENGTHS.includes(minLength)) cast(room, seat, "minLength", minLength);
+    if (minLength !== undefined && [...WORD_LENGTHS, CUT].includes(minLength)) cast(room, seat, "minLength", minLength);
     if (size && BOARD_SIZES.includes(size)) cast(room, seat, "size", size);
     return null;
   }

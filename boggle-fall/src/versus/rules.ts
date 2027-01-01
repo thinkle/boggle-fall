@@ -8,6 +8,10 @@ export const MAX_PLAYERS = 16;
 export const PUBLIC_PLAYERS = 8; // strangers spill into another game beyond this
 export const WORD_LENGTHS = [3, 4, 5]; // choices for the shortest word allowed
 export const DEFAULT_LENGTH = 4;
+/* Instead of a length, people can vote for The Cut (cut.ts): only the best words on the
+   board count, so long as they have CUT_LENGTH letters */
+export const CUT = 0;
+export const CUT_LENGTH = 3;
 
 /* Bigger tables get more letters, so everyone gets a fair few words. Rounded up
    to whole boards. */
@@ -17,8 +21,8 @@ export function tilesFor(playerCount: number, size: number) {
   return Math.ceil(enough / board) * board;
 }
 
-/* Small groups all have to agree to a shuffle; a crowd never would */
-export function shuffleVotesNeeded(voters: number) {
+/* Small groups all have to agree to shuffle or to lower the cut; a crowd never would */
+export function votesNeeded(voters: number) {
   return voters <= 4 ? voters : Math.floor(voters / 2) + 1;
 }
 
@@ -50,6 +54,7 @@ export type Player = {
   score: number;
   stuck: boolean;
   shuffle: boolean; // has asked for a shuffle
+  lower: boolean; // has asked to lower the cut
   connected: boolean;
   waiting: boolean; // not in a round: in the lobby, or arrived after one ended
   votes: Votes;
@@ -64,6 +69,7 @@ export type Move = {
   // For looking back: the board it was found on, and which cells (see bouquet.ts)
   board: string;
   path: number[];
+  lowered?: number; // how many times the cut had been lowered for it
 };
 /* A board people gave up on, though it had words: they voted to shuffle it, or were
    all stuck. For looking back. */
@@ -71,6 +77,7 @@ export type Stop = {
   why: "shuffle" | "stuck";
   after: number; // how many moves came before it
   board: string;
+  lowered?: number;
 };
 export type Attempt = { player: number; word: string };
 /* A word someone has made but not yet been given: a better one can take it */
@@ -87,9 +94,11 @@ export type GameState = {
   phase: Phase;
   ended: Ending | null; // why the last round finished
   // Between rounds, these two are what the votes favor; the board on show may differ
-  minLength: number;
+  minLength: number; // or then it can be CUT
   size: number;
   playedLength: number; // the shortest word allowed in the latest round
+  cutting: boolean; // whether that round was The Cut
+  lowered: number; // how many times the cut has been lowered for this board
   board: Board;
   bagCount: number;
   // Anyone waiting comes after everyone in the round

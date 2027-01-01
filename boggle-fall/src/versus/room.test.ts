@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ABANDONED_MS, CLASH_MS, MAX_STOPS, createReferee, newRoom, pickPublic, readRoom, view, type Room } from "./room";
-import { MAX_PLAYERS, PUBLIC_PLAYERS, findAnyWord, hasWords, makeDictionary, tilesFor } from "./rules";
+import { CUT, CUT_LENGTH, MAX_PLAYERS, PUBLIC_PLAYERS, findAnyWord, hasWords, makeDictionary, tilesFor } from "./rules";
 
 const POINTS: Record<string, number> = {
   cat: 5, cats: 9, cast: 9, act: 5, dog: 6, dogs: 10, sat: 4,
@@ -25,7 +25,7 @@ function playing(bag = "catsdogcatsdogcatsdog"): Room {
     board: [..."catxsxdog"].map((letter, i) => ({ id: i + 1, letter })),
     bag: [...bag].map((letter, i) => ({ id: 50 + i, letter })),
     seats: ["a", "b", "c"].map((token) => ({
-      token, name: token, score: 0, stuck: false, shuffle: false, waiting: false, votes: {},
+      token, name: token, score: 0, stuck: false, shuffle: false, lower: false, waiting: false, votes: {},
     })),
   };
 }
@@ -458,5 +458,109 @@ describe("rare words", () => {
     strict.tick(room, at("a", CLASH_MS));
     expect(findAnyWord(room.board, dictionary, 3)).not.toBeNull();
     expect(room.phase).toBe("over");
+  });
+});
+
+describe("The Cut", () => {
+  /* On this board: dogs 10, cats 9, cast 9, dog 6, cat 5, sat 4. The average is over 7, so
+     dog and below miss it. */
+  const cutting = (bag?: string): Room => ({ ...playing(bag), cutting: true });
+  const all = (room: Room, ballot: object, who = [...everyone]) => {
+    for (let t of who) referee.vote(room, at(t, 0), ballot);
+  };
+
+  test("words below it are refused, and don't clash", () => {
+    let room = cutting();
+    expect(referee.claim(room, at("a", 0), DOG)).toBe("DOG is 6. The cut is 8");
+    expect(room.claims).toEqual([]);
+    expect(referee.claim(room, at("a", 0), CATS)).toBeNull();
+  });
+
+  test("a small group lowers it only when everyone agrees, and stuck counts as a yes", () => {
+    let room = cutting();
+    all(room, { lower: true }, ["a", "b"]);
+    expect(room.lowered).toBe(0);
+    referee.vote(room, at("c", 0), { stuck: true });
+    expect([room.lowered, room.phase]).toEqual([1, "playing"]);
+    expect(room.seats.some((s) => s.lower || s.stuck)).toBe(false);
+    expect(referee.claim(room, at("a", 0), DOG)).toBeNull();
+  });
+
+  test("being stuck alone doesn't lower it until someone asks", () => {
+    let room = cutting();
+    all(room, { stuck: true }, ["a", "b"]);
+    expect(room.lowered).toBe(0);
+    referee.vote(room, at("c", 0), { lower: true });
+    expect(room.lowered).toBe(1);
+  });
+
+  test("a crowd needs a majority", () => {
+    let room = cutting();
+    let here = new Set(["a", "b", "c", "d", "e"]);
+    for (let t of ["d", "e"]) room.seats.push({ ...room.seats[0], token: t });
+    for (let t of ["a", "b"]) referee.vote(room, at(t, 0, here), { lower: true });
+    expect(room.lowered).toBe(0);
+    referee.vote(room, at("c", 0, here), { lower: true });
+    expect(room.lowered).toBe(1);
+  });
+
+  test("everyone being stuck lowers it, and ends the round only when there's no cut left", () => {
+    let room = cutting();
+    all(room, { stuck: true });
+    expect([room.lowered, room.phase]).toEqual([1, "playing"]);
+    all(room, { stuck: true });
+    expect(room).toMatchObject({ phase: "over", ended: "stuck" });
+    expect(room.stops).toEqual([{ why: "stuck", after: 0, board: "catxsxdog", lowered: 1 }]);
+  });
+
+  test("with no cut left, asking to lower it does nothing", () => {
+    let room = cutting();
+    all(room, { lower: true });
+    all(room, { lower: true });
+    expect(room.lowered).toBe(1);
+    room = playing(); // or when there never was one
+    all(room, { lower: true });
+    expect([room.lowered, room.phase]).toEqual([0, "playing"]);
+  });
+
+  test("it goes back up with the next word or shuffle, and the review knows how low it was", () => {
+    let room = cutting();
+    all(room, { lower: true });
+    referee.claim(room, at("a", 0), DOG);
+    referee.tick(room, at("a", CLASH_MS));
+    expect([room.moves[0].lowered, room.lowered]).toEqual([1, 0]);
+
+    room = cutting();
+    all(room, { lower: true });
+    all(room, { shuffle: true });
+    expect([room.shuffles, room.lowered, room.stops[0].lowered]).toEqual([1, 0, 1]);
+  });
+
+  test("it's voted on along with the lengths, and carries over to the next round", () => {
+    let room: Room = { ...playing(), phase: "lobby", minLength: 4, size: 5 };
+    referee.voteRules(room, at("a", 0), { minLength: CUT });
+    expect(view(room, at("a", 0)).state.minLength).toBe(CUT);
+    referee.start(room, at("a", 0));
+    expect([room.cutting, room.minLength]).toEqual([true, CUT_LENGTH]);
+    expect(view(room, at("a", 0)).state).toMatchObject({ cutting: true, minLength: CUT_LENGTH });
+    room.phase = "over";
+    for (let s of room.seats) s.votes = {};
+    expect(view(room, at("a", 0)).state.minLength).toBe(CUT);
+    referee.voteRules(room, at("a", 0), { minLength: 3 });
+    referee.start(room, at("a", 0));
+    expect([room.cutting, room.minLength]).toEqual([false, 3]);
+  });
+
+  test("games saved before it existed still open, without it", () => {
+    let { cutting, lowered, ...old } = playing();
+    for (let s of old.seats) delete (s as Partial<typeof s>).lower;
+    let room = readRoom(JSON.stringify(old), 0);
+    expect([room.cutting, room.lowered, room.seats[0].lower]).toEqual([false, 0, false]);
+  });
+
+  test("strangers don't inherit it", () => {
+    let room: Room = { ...cutting(), open: true, phase: "over" };
+    referee.join(room, at("new", 1, new Set(["new"])), "Tom");
+    expect([room.cutting, room.minLength]).toEqual([false, 4]);
   });
 });

@@ -16,7 +16,7 @@ import {
 import { readable, writable } from "svelte/store";
 import { PRIVATE_CODES, PUBLIC_CODES, parseCode } from "./codes";
 import { familiar } from "../familiar";
-import { dictionary, score } from "./dictionary";
+import { dictionary, growFor, score } from "./dictionary";
 import { isRude } from "./names";
 import {
   ABANDONED_MS,
@@ -59,7 +59,7 @@ const token =
   Math.random().toString(36).slice(2) + Date.now().toString(36);
 sessionStorage.setItem("versus-token", token);
 
-const referee = createReferee(dictionary, score, familiar);
+const referee = createReferee(dictionary, score, familiar, growFor);
 const reject = (reason: string) => rejection.set({ reason });
 
 let clockOffset = 0;
@@ -323,6 +323,8 @@ export const setStuck = (stuck: boolean) =>
   act((r) => referee.vote(r, context(), { stuck }));
 export const setShuffle = (shuffle: boolean) =>
   act((r) => referee.vote(r, context(), { shuffle }));
+export const setLower = (lower: boolean) =>
+  act((r) => referee.vote(r, context(), { lower }));
 export const voteRules = (rules: { minLength?: number; size?: number }) =>
   act((r) => referee.voteRules(r, context(), rules));
 

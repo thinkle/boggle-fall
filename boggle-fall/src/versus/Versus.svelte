@@ -11,6 +11,7 @@
     playAnyone,
     publicCount,
     rejection,
+    setLower,
     setShuffle,
     setStuck,
     start,
@@ -21,14 +22,16 @@
   import { parseCode } from "./codes";
   import { PLAYER_COLORS, colorVariables } from "./colors";
   import { boardText } from "../bouquet";
+  import { cutFor } from "../cut";
   import LiveBouquet from "../LiveBouquet.svelte";
   import Review, { type Reviewed } from "../Review.svelte";
   import { growFor } from "./dictionary";
   import {
     BOARD_SIZES,
+    CUT,
     MAX_PLAYERS,
     WORD_LENGTHS,
-    shuffleVotesNeeded,
+    votesNeeded,
     type GameState,
     type Move,
   } from "./rules";
@@ -118,10 +121,12 @@
   $: inPlay = $game?.phase == "playing" || $game?.phase == "countdown" || ending;
   $: voters = inRound.filter((s) => s.player.connected);
   $: someoneWantsShuffle = voters.some((s) => s.player.shuffle);
-  $: shuffleVotes = voters.filter((s) => s.player.shuffle || s.player.stuck).length;
-  $: tally = crowded && someoneWantsShuffle
-    ? ` (${shuffleVotes} of ${shuffleVotesNeeded(voters.length)})`
-    : "";
+  $: someoneWantsLower = voters.some((s) => s.player.lower);
+  // In a crowd, how close a vote is to passing
+  $: tally = (to: "shuffle" | "lower") =>
+    crowded && voters.some((s) => s.player[to])
+      ? ` (${voters.filter((s) => s.player[to] || s.player.stuck).length} of ${votesNeeded(voters.length)})`
+      : "";
   $: winners = ranked.filter((s) => s.player.score == ranked[0].player.score);
   $: result =
     winners.length != 1
@@ -142,6 +147,17 @@
   $: stops = $game?.stops ?? [];
   $: lastMove = kept[kept.length - 1] ?? null;
   $: grow = growFor($game?.playedLength ?? 0);
+  $: board = boardText($game?.board ?? []);
+  $: cut = $game?.cutting && inPlay ? cutFor(grow(board), $game.lowered) : null;
+  /* Your own words that missed the cut, by the board you tried them on. Nobody else
+     gets to see them. */
+  let misses: Record<string, string[]> = {};
+  $: if ($game?.phase == "countdown") misses = {};
+  function noteMiss(word: string) {
+    let before = misses[board] ?? [];
+    if (!before.includes(word)) misses = { ...misses, [board]: [...before, word] };
+  }
+
   let reviewing: Reviewed[] | null = null;
   $: if ($game?.phase != "over") reviewing = null; // the next round has begun
   const STOPS = { shuffle: "You voted to shuffle", stuck: "Everyone was stuck" };
@@ -151,7 +167,14 @@
     let stopsAfter = (count: number): Reviewed[] =>
       stops
         .filter((s) => s.after == count)
-        .map((s) => ({ board: s.board, path: [], color: "", stop: STOPS[s.why] }));
+        .map((s) => ({
+          board: s.board,
+          path: [],
+          color: "",
+          stop: STOPS[s.why],
+          lowered: s.lowered,
+          tried: misses[s.board],
+        }));
     reviewing = [
       ...stopsAfter(0),
       ...all.flatMap((m, i) => [
@@ -164,6 +187,8 @@
     return {
       board: m.board,
       path: m.path,
+      lowered: m.lowered,
+      tried: misses[m.board],
       color: PLAYER_COLORS[m.player],
       name: [m.player, ...m.tied].map((p) => (p == $you ? "You" : players[p]?.name)).join(" = "),
       note: m.tied.length ? "same word, so nobody scored" : undefined,
@@ -247,6 +272,8 @@
               stuck
             {:else if player.shuffle}
               shuffle?
+            {:else if player.lower}
+              lower cut?
             {:else if $tracing[seat]}
               <span class="dots" role="img" aria-label="{player.name} is making a word"
                 ><i /><i /><i /></span
@@ -257,7 +284,8 @@
       {/each}
     </header>
     <p>
-      <strong>{$game.bagCount}</strong> left to fall · {$game.minLength}+ letters ·
+      <strong>{$game.bagCount}</strong> left to fall ·
+      {#if !cut}{$game.minLength}+ letters{:else if cut.line}the cut is <strong>{cut.line}</strong>{:else}no cut{/if} ·
       <button class="link" on:click={share} title="Invite someone">
         {copied ? "Link copied" : $game.open ? "Public game" : `Game ${$code}`}
       </button>
@@ -266,12 +294,21 @@
       <div class="count" aria-live="assertive">{count}</div>
     {:else}
       <LiveBouquet
-        board={boardText($game.board)}
+        {board}
         {grow}
         last={lastMove}
         color={PLAYER_COLORS[lastMove?.player ?? 0]}
+        cutting={$game.cutting}
+        tried={misses[board]}
+        lowered={$game.lowered}
       />
-      <VersusBoard state={$game} seat={$you ?? 0} watching={me.waiting || ending} />
+      <VersusBoard
+        state={$game}
+        seat={$you ?? 0}
+        watching={me.waiting || ending}
+        cutLine={cut?.line ?? 0}
+        on:miss={(e) => noteMiss(e.detail)}
+      />
       {#if ending}
         <p class="ended" role="status">
           {$game.ended == "words" ? "No flowers left!" : "Everyone's stuck!"}
@@ -283,8 +320,17 @@
             aria-pressed={me.shuffle}
             on:click={() => setShuffle(!me?.shuffle)}
           >
-            {me.shuffle ? "Don't shuffle" : someoneWantsShuffle ? "Agree to shuffle" : "Shuffle?"}{tally}
+            {me.shuffle ? "Don't shuffle" : someoneWantsShuffle ? "Agree to shuffle" : "Shuffle?"}{tally("shuffle")}
           </button>
+          {#if cut?.line}
+            <button
+              class="quiet"
+              aria-pressed={me.lower}
+              on:click={() => setLower(!me?.lower)}
+            >
+              {me.lower ? "Keep the cut" : someoneWantsLower ? "Agree to lower" : "Lower the cut?"}{tally("lower")}
+            </button>
+          {/if}
           <button
             class="quiet"
             aria-pressed={me.stuck}
@@ -352,7 +398,7 @@
       </p>
     {/if}
     <fieldset>
-      <legend>Shortest word allowed</legend>
+      <legend>Which words count</legend>
       {#each WORD_LENGTHS as n}
         <label class="choice" class:chosen={$game.minLength == n}>
           <input
@@ -361,11 +407,24 @@
             checked={me?.votes.minLength?.choice == n}
             on:change={() => voteRules({ minLength: n })}
           />
-          {n} letters
+          {n}+ letters
           <VoteDots {players} setting="minLength" choice={n} />
         </label>
       {/each}
+      <label class="choice" class:chosen={$game.minLength == CUT}>
+        <input
+          type="radio"
+          name="min"
+          checked={me?.votes.minLength?.choice == CUT}
+          on:change={() => voteRules({ minLength: CUT })}
+        />
+        The Cut
+        <VoteDots {players} setting="minLength" choice={CUT} />
+      </label>
     </fieldset>
+    {#if $game.minLength == CUT}
+      <p>Only the best 15 or so words on the board count: the gold flowers. Stuck? Agree to lower the cut.</p>
+    {/if}
     <fieldset>
       <legend>Board size</legend>
       {#each BOARD_SIZES as n}
@@ -398,7 +457,7 @@
   {/if}
 </div>
 {#if reviewing}
-  <Review steps={reviewing} {grow} on:close={() => (reviewing = null)} />
+  <Review steps={reviewing} {grow} cutting={$game?.cutting} on:close={() => (reviewing = null)} />
 {/if}
 
 <style>
@@ -433,7 +492,8 @@
   #name { font: inherit; font-size: 1.25rem; padding: 12px; border: 1px solid; border-radius: 8px; }
   fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 8px; width: min(100%, 340px); }
   legend { margin: 0 auto 8px; }
-  .votes { display: flex; gap: 8px; }
+  .votes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .votes .quiet { padding-inline: 12px; }
   .ended { font-size: 1.75rem; font-weight: bold; }
   .choice { flex: 1; text-align: center; padding: 14px 4px; border: 1px solid; border-radius: 8px; }
   .choice input { position: absolute; opacity: 0; }
@@ -465,7 +525,7 @@
     30% { opacity: 1; }
   }
   .count { font-size: 8rem; font-weight: bold; margin: auto; }
-  .quiet { padding: 10px 16px; font-size: 1rem; background: none; border: 1px solid; }
+  .quiet { padding: 10px 16px; font-size: 1rem; background: #fffd; border: 1px solid; }
   .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 24px; width: min(100%, 480px); }
   .columns.many { width: min(100%, 960px); }
   .total { font-size: 2.5rem; }
