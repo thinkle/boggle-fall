@@ -13,6 +13,7 @@
   export let last: Step | null; // the latest word taken
   export let color: string;
   export let cutting = false; // fade the words that miss the cut (cut.ts)
+  export let tried: string[] = []; // the ones that missed it
 
   const LIT_MS = 1800;
   let lit: Step | null = null;
@@ -31,7 +32,10 @@
   onDestroy(() => clearTimeout(timer));
 
   $: bouquet = lit ? grow(lit.board, lit.path) : grow(board);
-  $: cut = cutting ? cutFor(grow(lit ? lit.board : board)) : 0;
+  $: cut = cutting ? {
+    made: cutFor(grow(lit ? lit.board : board)).words,
+    tried: new Set(lit ? lit.tried : tried),
+  } : null;
 </script>
 
 <div class="live">

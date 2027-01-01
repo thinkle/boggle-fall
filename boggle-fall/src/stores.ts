@@ -55,6 +55,7 @@ import { letterbank } from "./letterbank";
 import { derived, get, writable } from "svelte/store";
 import type { Writable } from "svelte/store";
 import { boardText, type Step } from "./bouquet";
+import type { Cut } from "./cut";
 import { PseudoRandomGenerator, generateDailySeed } from "./pseudorandom";
 import { SHUFFLE_TRIES, joinIslands, shuffled } from "./endgame";
 export { letterbank };
@@ -205,6 +206,7 @@ export let shuffles = writable(0);
 
 export function applyShuffle(board: Letter[]) {
   selected.set([]);
+  tried.set([]);
   letters.set(board);
   shuffles.update((n) => n + 1);
 }
@@ -233,6 +235,7 @@ export function startGame(seed: number, seedMode: "daily" | "random") {
   steps.set([]);
   selected.set([]);
   missedCut.set(null);
+  tried.set([]);
   score.set(0);
   clockEnds.set(0);
   gameOver.set(false);
@@ -362,10 +365,17 @@ export let score = writable(0);
 
 export let bestCurrentScore = writable(0);
 
-/* The fewest points that count on this board, or 0 if they all do */
-export let cutLine = writable(0);
+/* What makes the cut on this board, or null if every word counts */
+export let cut: Writable<Cut | null> = writable(null);
 /* The last real word that wasn't good enough */
 export let missedCut: Writable<{ word: string; points: number } | null> = writable(null);
+/* All of them on this board, to show in the bouquet */
+export let tried: Writable<string[]> = writable([]);
+
+export function missCut(word: string, points: number) {
+  missedCut.set({ word, points });
+  tried.update(($tried) => ($tried.includes(word) ? $tried : [...$tried, word]));
+}
 
 /* Every word taken this game and the board it came from, for looking back over. If
    you gave up, the last is the board you left, with an empty path. */
@@ -374,7 +384,12 @@ export let steps: Writable<Step[]> = writable([]);
 export function recordStep() {
   let $letters = get(letters);
   let path = get(selected).map((l) => $letters.indexOf(l));
-  steps.update(($steps) => [...$steps, { board: boardText($letters), path }]);
+  let $tried = get(tried);
+  steps.update(($steps) => [
+    ...$steps,
+    { board: boardText($letters), path, ...($tried.length && { tried: $tried }) },
+  ]);
+  tried.set([]);
 }
 
 /* Stop with words still on the board */

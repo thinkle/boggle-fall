@@ -19,6 +19,7 @@
     mode,
     minLength,
     cutting,
+    tried,
     size,
     gameOver,
     prng,
@@ -27,7 +28,7 @@
   import CutLine from "./CutLine.svelte";
   import LiveBouquet from "./LiveBouquet.svelte";
   import { boardText } from "./bouquet";
-  import { growBouquet } from "./words";
+  import { counts, growBouquet } from "./words";
 
   function saveGame() {
     $gameHistory = [
@@ -59,6 +60,7 @@
         board={boardText($letters)}
         grow={$growBouquet}
         cutting={$cutting}
+        tried={$tried}
         last={$steps.at(-1) ?? null}
         color="#ff4488"
       />
@@ -67,7 +69,7 @@
     {/if}
     {#if $cutting && !$gameOver}<CutLine />{/if}
     <div class="score-box">
-      <WordScore interactive={true} word={toLetters($selected)} />
+      <WordScore interactive={true} word={toLetters($selected)} counts={$counts($selected)} />
     </div>
   </div>
   <WordList></WordList>

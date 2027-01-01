@@ -3,7 +3,7 @@
   import {
     applyShuffle,
     bestCurrentScore,
-    cutLine,
+    cut,
     cutting,
     findShuffle,
     gameOver,
@@ -21,7 +21,7 @@
     let bouquet = grow(boardText($letters));
     words = bouquet.words;
     $bestCurrentScore = bouquet.best?.points ?? 0;
-    $cutLine = cutting ? cutFor(bouquet) : 0;
+    $cut = cutting ? cutFor(bouquet) : null;
   }
 
   $: findWords($letters, $growBouquet, $cutting);

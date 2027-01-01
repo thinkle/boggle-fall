@@ -1,24 +1,27 @@
 <script lang="ts">
   /* What a word has to score to count, and how the one you're making compares */
-  import { cutLine, letters, missedCut, selected, toLetters } from "./stores";
+  import { cut, letters, missedCut, selected } from "./stores";
   import { boardText } from "./bouquet";
-  import { countMakers } from "./cut";
+  import { rankOf } from "./cut";
   import { counts, growBouquet } from "./words";
 
-  $: made = $counts(toLetters($selected));
-  $: makers = countMakers($growBouquet(boardText($letters)), $cutLine);
+  $: made = $counts($selected);
+  $: makers = $cut?.words.size ?? 0;
   $: missed = !$selected.length && $missedCut;
+  $: rank = missed && rankOf($growBouquet(boardText($letters)), missed.points);
 </script>
 
-<div class="cut" class:made class:missed role="status">
-  {#if made}
-    Makes the cut!
-  {:else if missed}
-    {missed.word.toUpperCase()} is {missed.points}, the cut is {$cutLine}
-  {:else}
-    The cut is <b>{$cutLine}</b>. {makers} word{makers == 1 ? " makes" : "s make"} it
-  {/if}
-</div>
+{#if $cut}
+  <div class="cut" class:made class:missed role="status">
+    {#if made}
+      Makes the cut!
+    {:else if missed}
+      {missed.word.toUpperCase()} is #{rank}: {missed.points}, and the cut is {$cut.line}
+    {:else}
+      The cut is <b>{$cut.line}</b>. {makers} word{makers == 1 ? " makes" : "s make"} it
+    {/if}
+  </div>
+{/if}
 
 <style>
   .cut {
@@ -33,5 +36,5 @@
   }
   .cut b { color: var(--off-black); font-size: 1.2em; }
   .made { color: #007730; font-weight: bold; }
-  .missed { color: #b3003f; }
+  .missed { color: #a04468; }
 </style>

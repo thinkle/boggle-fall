@@ -1,10 +1,11 @@
 import wordList from "./wordsEn.txt?raw";
 import { gardener, type Grow } from "./bouquet";
+import { makesCut } from "./cut";
 import { MIN_CHOICES } from "./endgame";
 import { familiar } from "./familiar";
 import { hasWords } from "./versus/rules";
 import { derived, get } from "svelte/store";
-import { LENGTHS, cutLine, minLength, type Letter } from "./stores";
+import { LENGTHS, cut, letters, minLength, toLetters, type Letter } from "./stores";
 import { computeLetterValues, getMultiplier, scoreWordWith } from "./scoring";
 let words = wordList.split("\n").map((line) => line.replace(/\s/g, ""));
 
@@ -61,10 +62,14 @@ for (let i = 1; i < 25; i++) {
 
 /* Whether a word counts in the game being played */
 export const counts = derived(
-  [minLength, cutLine],
-  ([$minLength, $cutLine]) =>
-    (word: string) =>
-      word.length >= $minLength && scoreWord(word) >= $cutLine && isWord(word)
+  [minLength, cut, letters],
+  ([$minLength, $cut, $letters]) =>
+    (picked: Letter[]) => {
+      let word = toLetters(picked);
+      if (word.length < $minLength || !isWord(word)) return false;
+      let path = picked.map((l) => $letters.indexOf(l));
+      return !$cut || makesCut($cut, word, path, scoreWord(word));
+    }
 );
 
 const gardeners = new Map(LENGTHS.map((n) => [n, gardener(() => familiar, n, scoreWord)]));

@@ -20,9 +20,9 @@
     mode,
     size,
     startClock,
-    cutLine,
     minLength,
     missedCut,
+    missCut,
     TIMED,
   } from "./stores";
   import { flip } from "svelte/animate";
@@ -44,7 +44,7 @@
   let lastScore = 0;
   let lastWord = "";
   $: selectedWord = toLetters($selected);
-  $: ready = $counts(selectedWord);
+  $: ready = $counts($selected);
 
   function doFinishWord() {
     let wordString = toLetters($selected);
@@ -63,12 +63,11 @@
   }
 
   /* Let go of a word that doesn't count, saying why if it's only that it missed the cut */
-  function refuse(word: string) {
+  function refuse() {
+    let word = toLetters($selected);
+    let missed = word.length >= $minLength && isWord(word) && !$counts($selected);
     resetInput();
-    let points = scoreWord(word);
-    if (word.length >= $minLength && points < $cutLine && isWord(word)) {
-      $missedCut = { word, points };
-    }
+    if (missed) missCut(word, scoreWord(word));
   }
 
   function resetInput() {
@@ -123,8 +122,7 @@
     },
     release: () => {
       // Not `ready`, which may not have caught up with the last letter yet
-      let word = toLetters($selected);
-      if (!$counts(word)) refuse(word);
+      if (!$counts($selected)) refuse();
       else if ($mode == TIMED) doFinishWord();
     },
   });
@@ -166,7 +164,7 @@
     }
     if (e.key == "Return" || e.key == "Enter") {
       if (ready) doFinishWord();
-      else refuse(selectedWord);
+      else refuse();
     }
     if (e.key == "Tab" || e.key == "ArrowRight") {
       if (keyboardPatterns.length > 1) {
@@ -273,7 +271,7 @@
     {ready}
     color="rgb(216, 0, 83)"
     on:take={doFinishWord}
-    on:clear={resetInput}
+    on:clear={refuse}
   />
   <!-- Off to the side, so tapping the + twice can't hit it -->
   <div class="give-up"><GiveUp /></div>

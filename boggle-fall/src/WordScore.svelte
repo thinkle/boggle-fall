@@ -1,7 +1,8 @@
 <script lang="ts">
   export let interactive = false;
+  export let counts = false; // whether you could take it
   export let word : string;
-  import { counts, getMultiplier, scoreWord } from './words';   
+  import { getMultiplier, scoreWord } from './words';   
   let multiplier : number = 1;
   let score = 0;
   $: score = scoreWord(word);
@@ -24,7 +25,7 @@
 </script>
 {#if word}
 {#if interactive}
-<div class="word" class:is-word={$counts(word)}>
+<div class="word" class:is-word={counts}>
   {word}
 </div>
 {/if}

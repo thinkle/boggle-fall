@@ -7,13 +7,14 @@
     frame,
     type Bouquet,
     type Lit,
+    type Shades,
     type Stem,
   } from "./bouquet";
 
   export let bouquet: Bouquet;
   export let lit: Lit[] = [];
   export let litOnly = false;
-  export let cut = 0; // flowers worth less than this are faded
+  export let cut: Shades | null = null; // which flowers to fade
   // Zoom in on the flowers there are, rather than keeping every board to scale
   export let fit = false;
 
@@ -24,7 +25,7 @@
   $: [left, top, size] = fit ? frame(bouquet) : [0, 0, SCENE];
   $: if (canvas) paint(bouquet, lit, cut, left, top, size);
 
-  function paint(b: Bouquet, lit: Lit[], cut: number, left: number, top: number, size: number) {
+  function paint(b: Bouquet, lit: Lit[], cut: Shades | null, left: number, top: number, size: number) {
     let ctx = canvas.getContext("2d");
     if (!ctx) return;
     let scale = canvas.width / size;

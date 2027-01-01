@@ -9,7 +9,8 @@ export const boardText = (cells: ({ letter: string } | null)[]) =>
   cells.map((c) => c?.letter || GAP).join("");
 
 /* A word someone played, and the board they found it on */
-export type Step = { board: string; path: number[] }; // path is cells, in order
+export type Step = { board: string; path: number[]; tried?: string[] };
+// path is cells, in order. tried is words that missed the cut (cut.ts)
 
 export type Stem = {
   path: number[];
@@ -223,16 +224,17 @@ export function flowerNear({ flowers }: Bouquet, x: number, y: number, reach: nu
   return nearest;
 }
 
+export type Shades = { made: Set<string>; tried: Set<string> };
 export type Lit = { path: number[]; color: string };
 
 /* Draw it, with some of the words lit up, or only those words. If there's a cut,
-   words worth less are gray and the rest stand out. */
+   the words that make it stand out, and the rest are gray, or dusky if you tried them. */
 export function draw(
   ctx: CanvasRenderingContext2D,
   { stems }: Bouquet,
   lit: Lit[],
   litOnly = false,
-  cut = 0
+  cut: Shades | null = null
 ) {
   const visit = (each: (stem: Stem) => void) => {
     let walk = (stem: Stem) => (each(stem), stem.children.forEach(walk));
@@ -242,10 +244,14 @@ export function draw(
     visit((stem) => drawStem(ctx, stem, "#9db49c"));
     if (cut) {
       visit((stem) => {
-        if (stem.points && stem.points < cut) drawFlower(ctx, stem, "#ececec", "#dcdcdc", "#c8c8c8");
+        if (stem.points && !cut.made.has(stem.word) && !cut.tried.has(stem.word)) {
+          drawFlower(ctx, stem, "#ececec", "#dcdcdc", "#c8c8c8");
+        }
       });
       visit((stem) => {
-        if (stem.points >= cut) drawFlower(ctx, stem, "#ffc53d", "#f0a800", "#a8641c");
+        if (!stem.points) return;
+        if (cut.made.has(stem.word)) drawFlower(ctx, stem, "#ffc53d", "#f0a800", "#a8641c");
+        else if (cut.tried.has(stem.word)) drawFlower(ctx, stem, "#c995aa", "#b27a92", "#7d4a60");
       });
     } else visit((stem) => stem.points && drawFlower(ctx, stem, "#ffd4e1", "#ffc4d1", "#d2b48c"));
   }
