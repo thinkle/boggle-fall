@@ -2,7 +2,8 @@
   export let interactive = false;
   export let counts = false; // whether you could take it
   export let word : string;
-  import { getMultiplier, scoreWord } from './words';   
+  import { scoreWord } from './letterValues';
+  import { getMultiplier } from './scoring';   
   let multiplier : number = 1;
   let score = 0;
   $: score = scoreWord(word);

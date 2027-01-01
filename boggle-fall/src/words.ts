@@ -5,7 +5,8 @@ import { familiar } from "./familiar";
 import { hasWords } from "./versus/rules";
 import { derived, get } from "svelte/store";
 import { LENGTHS, cut, minLength, toLetters, type Letter } from "./stores";
-import { computeLetterValues, getMultiplier, scoreWordWith } from "./scoring";
+import { letterValues, scoreWord } from "./letterValues";
+import { getMultiplier } from "./scoring";
 let words = wordList.split("\n").map((line) => line.replace(/\s/g, ""));
 
 export function isWord(word: string) {
@@ -16,7 +17,7 @@ export function isWord(word: string) {
   }
 }
 
-export let letterValues = computeLetterValues(wordList);
+export { letterValues, scoreWord };
 
 //letters.sort((a,b)=>frequencies[a]-frequencies[b]);
 /* 
@@ -46,10 +47,6 @@ for (let idx=0; idx<letters.length; idx++) {
   console.log(letters[idx],'=>',score, '(',100*frequencies[letters[idx]]/letterCount,')')
   letterValues[letters[idx]] = score;
 } */
-
-export function scoreWord(word: string) {
-  return scoreWordWith(letterValues, word);
-}
 
 export { getMultiplier };
 

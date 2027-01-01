@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { letterValues } from "../words";
+  import { letterValues } from "../letterValues";
   export let letter : string;
   export let selected : boolean
   let score : number = 0;
