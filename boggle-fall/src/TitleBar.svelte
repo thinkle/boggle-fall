@@ -10,6 +10,7 @@
     TIMED,
     letterLimit,
     LENGTHS,
+    cutting,
     minLength,
     changeLength,
     changeMode,
@@ -23,6 +24,13 @@
   export let score: number;
   $: limited = letterLimit($mode) < Infinity;
   let info = false;
+
+  const CUT = "cut";
+  const pickWords = (e: Event) => {
+    let { value } = e.currentTarget as HTMLSelectElement;
+    if (value == CUT) changeLength(LENGTHS[0], true);
+    else changeLength(Number(value));
+  };
 
   // Head to head is its own page, but this is where people look for it
   const VERSUS = "versus";
@@ -65,13 +73,14 @@
     {/each}
   </select>
   <select
-    value={$minLength}
-    on:change={(e) => changeLength(Number(e.currentTarget.value))}
-    aria-label="Shortest word allowed"
+    value={$cutting ? CUT : $minLength}
+    on:change={pickWords}
+    aria-label="Which words count"
   >
     {#each LENGTHS as n}
       <option value={n}>{n}+</option>
     {/each}
+    <option value={CUT}>Cut</option>
   </select>
   <select value={$mode} on:change={pickMode} aria-label="Game mode">
     {#each modesFor($size) as m (m)}
@@ -118,6 +127,14 @@
       <p>
         The clock starts when you pick your first letter, and the letters never
         run out. Letting go of a swipe takes the word right away.
+      </p>
+    {/if}
+    {#if $cutting}
+      <h2>The Cut</h2>
+      <p>
+        Only the best words count. Each board has a cut: what its tenth-best word
+        is worth, or the average if that's more. Gold flowers make it, gray ones
+        don't. The cut moves every time you take a word.
       </p>
     {/if}
     <h2>The bouquet</h2>

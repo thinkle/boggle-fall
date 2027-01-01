@@ -3,6 +3,7 @@
   import { getDateFromSeed } from "./pseudorandom";
   import {
     LENGTHS,
+    cutting,
     SIZES,
     gameHistory,
     lengthOfGame,
@@ -16,17 +17,18 @@
 
   const SHOWN = 10; // of each kind
 
-  const title = (size: number, length: number, mode: string) =>
-    `${size}×${size}, ${length}+, ${mode}`;
+  const CUT = "The Cut";
+  const title = (size: number, words: number | typeof CUT, mode: string) =>
+    `${size}×${size}, ${words == CUT ? CUT : `${words}+`}, ${mode}`;
   const ALL = SIZES.flatMap((n) =>
-    LENGTHS.flatMap((length) => modesFor(n).map((m) => title(n, length, m)))
+    [...LENGTHS, CUT as typeof CUT].flatMap((words) => modesFor(n).map((m) => title(n, words, m)))
   );
 
   let gamesByMode: { [key: string]: GameHistory[] } = {};
   $: {
     gamesByMode = {};
     for (let g of $gameHistory) {
-      if (g.score) (gamesByMode[title(sizeOfGame(g), lengthOfGame(g), g.mode)] ||= []).push(g);
+      if (g.score) (gamesByMode[title(sizeOfGame(g), g.cut ? CUT : lengthOfGame(g), g.mode)] ||= []).push(g);
     }
     for (let games of Object.values(gamesByMode)) {
       games.sort((a, b) => b.score - a.score);
@@ -34,7 +36,7 @@
   }
   // The mode you're playing, then the rest. Modes we used to have come last,
   // so nobody loses their old scores.
-  $: modes = [...new Set([title($size, $minLength, $mode), ...ALL, ...Object.keys(gamesByMode)])].filter(
+  $: modes = [...new Set([title($size, $cutting ? CUT : $minLength, $mode), ...ALL, ...Object.keys(gamesByMode)])].filter(
     (m) => gamesByMode[m]
   );
 

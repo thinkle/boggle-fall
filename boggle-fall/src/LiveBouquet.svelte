@@ -5,12 +5,14 @@
   import { onDestroy } from "svelte";
   import { fade } from "svelte/transition";
   import Bouquet from "./Bouquet.svelte";
+  import { cutFor } from "./cut";
   import type { Grow, Step } from "./bouquet";
 
   export let board: string;
   export let grow: Grow;
   export let last: Step | null; // the latest word taken
   export let color: string;
+  export let cutting = false; // fade the words that miss the cut (cut.ts)
 
   const LIT_MS = 1800;
   let lit: Step | null = null;
@@ -29,10 +31,11 @@
   onDestroy(() => clearTimeout(timer));
 
   $: bouquet = lit ? grow(lit.board, lit.path) : grow(board);
+  $: cut = cutting ? cutFor(grow(lit ? lit.board : board)) : 0;
 </script>
 
 <div class="live">
-  <Bouquet {bouquet} lit={lit ? [{ path: lit.path, color }] : []} />
+  <Bouquet {bouquet} {cut} lit={lit ? [{ path: lit.path, color }] : []} />
 </div>
 {#if lit}
   {#key lit}

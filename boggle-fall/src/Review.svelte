@@ -15,11 +15,13 @@
   import { createEventDispatcher, onDestroy } from "svelte";
   import Bouquet from "./Bouquet.svelte";
   import { GAP, samePath, type Grow, type Stem } from "./bouquet";
+  import { countMakers, cutFor } from "./cut";
   import { isRareFind } from "./familiar";
   import LetterBlock from "./lib/LetterBlock.svelte";
 
   export let steps: Reviewed[];
   export let grow: Grow;
+  export let cutting = false; // it was a game of The Cut
 
   const dispatch = createEventDispatcher<{ close: void }>();
   const BEST_MS = 1500; // how long before the best word shows
@@ -36,6 +38,7 @@
   $: step = steps[at];
   $: size = Math.sqrt(step.board.length);
   $: bouquet = grow(step.board, step.path);
+  $: cut = cutting ? cutFor(grow(step.board)) : 0;
   $: chosen = bouquet.flowers.find((f) => samePath(f.path, step.path)) ?? null;
   $: best = bouquet.best;
   $: gotBest = !!chosen && !!best && chosen.points >= best.points;
@@ -156,11 +159,12 @@
         #{rank} of {bouquet.words.length} words
       {/if}
       {#if chosen && isRareFind(chosen.word)}· <b>Rare find!</b>{/if}
+      {#if cut}· The cut was {cut}, and {countMakers(grow(step.board), cut)} made it{/if}
       {#if step.note}· {step.note}{/if}
     </p>
 
     <div class="bouquet">
-      <Bouquet {bouquet} {lit} fit on:pick={(e) => pick(e.detail)} />
+      <Bouquet {bouquet} {cut} {lit} fit on:pick={(e) => pick(e.detail)} />
     </div>
   </div>
 

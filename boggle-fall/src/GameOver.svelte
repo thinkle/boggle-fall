@@ -8,6 +8,7 @@
     toLetters,
     bestGame,
     letterLimit,
+    cutting,
     mode,
     letters,
     newGame,
@@ -61,6 +62,7 @@
       stop: step.path.length ? undefined : limited ? "You gave up" : "You stopped",
     }))}
     grow={$growBouquet}
+    cutting={$cutting}
     on:close={() => (reviewing = false)}
   />
 {/if}

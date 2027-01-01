@@ -201,6 +201,22 @@ test("each shortest word has its own high score, and is remembered", async () =>
   expect(get(game.minLength)).toBe(4);
 });
 
+test("The Cut has its own high score, and only takes words that make it", async () => {
+  let { counts } = await import("./words");
+  game.changeLength(3, true);
+  expect(get(game.cutting)).toBe(true);
+  game.gameHistory.update((h) => [
+    ...h,
+    { words: ["cat"], score: 30, date: new Date(), mode: get(game.mode), size: 5, minLength: 3 },
+    { words: ["cat"], score: 9, date: new Date(), mode: get(game.mode), size: 5, minLength: 3, cut: true },
+  ]);
+  expect(get(game.bestGame)?.score).toBe(9);
+  game.cutLine.set(12);
+  expect(["cat", "jumped"].filter(get(counts))).toEqual(["jumped"]);
+  game.changeLength(3);
+  expect(get(game.bestGame)?.score).toBe(30);
+});
+
 test("old games that used two-letter words don't count as 3+", () => {
   let old = { date: new Date(), mode: "75 Letters", seed: 1 };
   game.gameHistory.set([

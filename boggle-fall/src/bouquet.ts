@@ -225,12 +225,14 @@ export function flowerNear({ flowers }: Bouquet, x: number, y: number, reach: nu
 
 export type Lit = { path: number[]; color: string };
 
-/* Draw it, with some of the words lit up, or only those words */
+/* Draw it, with some of the words lit up, or only those words. If there's a cut,
+   words worth less are gray and the rest stand out. */
 export function draw(
   ctx: CanvasRenderingContext2D,
   { stems }: Bouquet,
   lit: Lit[],
-  litOnly = false
+  litOnly = false,
+  cut = 0
 ) {
   const visit = (each: (stem: Stem) => void) => {
     let walk = (stem: Stem) => (each(stem), stem.children.forEach(walk));
@@ -238,7 +240,14 @@ export function draw(
   };
   if (!litOnly) {
     visit((stem) => drawStem(ctx, stem, "#9db49c"));
-    visit((stem) => stem.points && drawFlower(ctx, stem, "#ffd4e1", "#ffc4d1", "#d2b48c"));
+    if (cut) {
+      visit((stem) => {
+        if (stem.points && stem.points < cut) drawFlower(ctx, stem, "#ececec", "#dcdcdc", "#c8c8c8");
+      });
+      visit((stem) => {
+        if (stem.points >= cut) drawFlower(ctx, stem, "#ffc53d", "#f0a800", "#a8641c");
+      });
+    } else visit((stem) => stem.points && drawFlower(ctx, stem, "#ffd4e1", "#ffc4d1", "#d2b48c"));
   }
   for (let { path } of lit) {
     visit((stem) => {

@@ -1,11 +1,14 @@
 <script lang="ts">
   /* End the game with words still on the board. Asks first, and says how much is left. */
-  import { giveUp, letterLimit, letters, mode } from "./stores";
+  import { cutLine, giveUp, letterLimit, letters, mode } from "./stores";
   import { boardText } from "./bouquet";
+  import { countMakers } from "./cut";
   import { growBouquet } from "./words";
 
   let asking = false;
-  $: words = $growBouquet(boardText($letters)).words;
+  $: bouquet = $growBouquet(boardText($letters));
+  $: words = bouquet.words;
+  $: makers = countMakers(bouquet, $cutLine);
   $: long = words.filter((w) => w.length > 5).length;
   // Where the letters never run out, stopping isn't giving up
   $: action = letterLimit($mode) < Infinity ? "Give up" : "End game";
@@ -27,7 +30,8 @@
         <p>
           There {words.length == 1 ? "is" : "are"} still {words.length}
           {words.length == 1 ? "word" : "words"} on the board{#if long}, {long} of
-            them with 6 letters or more{/if}. You can see what you missed in the review.
+            them with 6 letters or more{/if}{#if $cutLine}, and {makers} that
+            {makers == 1 ? "makes" : "make"} the cut{/if}. You can see what you missed in the review.
         </p>
         <div class="choices">
           <button on:click={() => (asking = false)}>Keep looking</button>

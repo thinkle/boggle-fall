@@ -18,11 +18,13 @@
     gameHistory,
     mode,
     minLength,
+    cutting,
     size,
     gameOver,
     prng,
     round,
   } from "./stores";
+  import CutLine from "./CutLine.svelte";
   import LiveBouquet from "./LiveBouquet.svelte";
   import { boardText } from "./bouquet";
   import { growBouquet } from "./words";
@@ -37,6 +39,7 @@
         mode: $mode,
         size: $size,
         minLength: $minLength,
+        cut: $cutting,
         seed: prng.getSeed(),
         seedMode: prng.mode,
       },
@@ -55,12 +58,14 @@
       <LiveBouquet
         board={boardText($letters)}
         grow={$growBouquet}
+        cutting={$cutting}
         last={$steps.at(-1) ?? null}
         color="#ff4488"
       />
     {:else}
       <GameOver></GameOver>
     {/if}
+    {#if $cutting && !$gameOver}<CutLine />{/if}
     <div class="score-box">
       <WordScore interactive={true} word={toLetters($selected)} />
     </div>

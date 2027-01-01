@@ -13,6 +13,7 @@
   export let bouquet: Bouquet;
   export let lit: Lit[] = [];
   export let litOnly = false;
+  export let cut = 0; // flowers worth less than this are faded
   // Zoom in on the flowers there are, rather than keeping every board to scale
   export let fit = false;
 
@@ -21,16 +22,16 @@
 
   let canvas: HTMLCanvasElement;
   $: [left, top, size] = fit ? frame(bouquet) : [0, 0, SCENE];
-  $: if (canvas) paint(bouquet, lit, left, top, size);
+  $: if (canvas) paint(bouquet, lit, cut, left, top, size);
 
-  function paint(b: Bouquet, lit: Lit[], left: number, top: number, size: number) {
+  function paint(b: Bouquet, lit: Lit[], cut: number, left: number, top: number, size: number) {
     let ctx = canvas.getContext("2d");
     if (!ctx) return;
     let scale = canvas.width / size;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
-    draw(ctx, b, lit, litOnly);
+    draw(ctx, b, lit, litOnly, cut);
   }
 
   function pick(e: MouseEvent) {

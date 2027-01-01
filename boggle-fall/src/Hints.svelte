@@ -3,6 +3,8 @@
   import {
     applyShuffle,
     bestCurrentScore,
+    cutLine,
+    cutting,
     findShuffle,
     gameOver,
     letters,
@@ -11,16 +13,18 @@
   } from "./stores";
   import type { Letter } from "./stores";
   import { boardText, type Grow } from "./bouquet";
+  import { cutFor } from "./cut";
   import { growBouquet, hasChoice } from "./words";
   let words: string[] = [];
 
-  function findWords($letters: Letter[], grow: Grow) {
+  function findWords($letters: Letter[], grow: Grow, cutting: boolean) {
     let bouquet = grow(boardText($letters));
     words = bouquet.words;
     $bestCurrentScore = bouquet.best?.points ?? 0;
+    $cutLine = cutting ? cutFor(bouquet) : 0;
   }
 
-  $: findWords($letters, $growBouquet);
+  $: findWords($letters, $growBouquet, $cutting);
 
   // No flowers means no words most people know. A rare one might be left, but nobody
   // should have to hunt for it.
@@ -37,7 +41,7 @@
     if ($supply > 0) {
       redeal((board) => hasChoice(board, 1));
       // Svelte won't rerun the line above for a change made down here
-      return findWords($letters, $growBouquet);
+      return findWords($letters, $growBouquet, $cutting);
     }
     let next = findShuffle(hasChoice);
     shuffling = !!next;

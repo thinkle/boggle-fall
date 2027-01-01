@@ -20,19 +20,25 @@
     mode,
     size,
     startClock,
+    cutLine,
+    minLength,
+    missedCut,
     TIMED,
   } from "./stores";
   import { flip } from "svelte/animate";
   import { fly } from "svelte/transition";
   import { derived } from "svelte/store";
-  import { counts, scoreWord } from "./words";
+  import { counts, isWord, scoreWord } from "./words";
   import Confirm from "./Confirm.svelte";
   import GiveUp from "./GiveUp.svelte";
   import { createTracer } from "./tracer";
 
   let grid: HTMLDivElement;
 
-  $: if ($selected.length) startClock();
+  $: if ($selected.length) {
+    startClock();
+    $missedCut = null;
+  }
 
   let lastScoreGap = -1;
   let lastScore = 0;
@@ -54,6 +60,15 @@
     }
     closeGaps();
     resetInput();
+  }
+
+  /* Let go of a word that doesn't count, saying why if it's only that it missed the cut */
+  function refuse(word: string) {
+    resetInput();
+    let points = scoreWord(word);
+    if (word.length >= $minLength && points < $cutLine && isWord(word)) {
+      $missedCut = { word, points };
+    }
   }
 
   function resetInput() {
@@ -109,7 +124,7 @@
     release: () => {
       // Not `ready`, which may not have caught up with the last letter yet
       let word = toLetters($selected);
-      if (!$counts(word)) resetInput();
+      if (!$counts(word)) refuse(word);
       else if ($mode == TIMED) doFinishWord();
     },
   });
@@ -151,7 +166,7 @@
     }
     if (e.key == "Return" || e.key == "Enter") {
       if (ready) doFinishWord();
-      else resetInput();
+      else refuse(selectedWord);
     }
     if (e.key == "Tab" || e.key == "ArrowRight") {
       if (keyboardPatterns.length > 1) {
