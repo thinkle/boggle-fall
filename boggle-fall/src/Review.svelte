@@ -15,11 +15,13 @@
   import { createEventDispatcher, onDestroy } from "svelte";
   import Bouquet from "./Bouquet.svelte";
   import { GAP, samePath, type Grow, type Stem } from "./bouquet";
+  import { cutFor } from "./cut";
   import { isRareFind } from "./familiar";
   import LetterBlock from "./lib/LetterBlock.svelte";
 
   export let steps: Reviewed[];
   export let grow: Grow;
+  export let cutting = false; // it was a game of The Cut
 
   const dispatch = createEventDispatcher<{ close: void }>();
   const BEST_MS = 1500; // how long before the best word shows
@@ -36,6 +38,10 @@
   $: step = steps[at];
   $: size = Math.sqrt(step.board.length);
   $: bouquet = grow(step.board, step.path);
+  $: cut = cutting ? cutFor(grow(step.board), step.lowered) : null;
+  // Lowering the cut can let in a word that missed it before
+  $: missed = (step.tried ?? []).filter((word) => !cut?.words.has(word));
+  $: shades = cut && { made: cut.words, tried: new Set(step.tried) };
   $: chosen = bouquet.flowers.find((f) => samePath(f.path, step.path)) ?? null;
   $: best = bouquet.best;
   $: gotBest = !!chosen && !!best && chosen.points >= best.points;
@@ -156,11 +162,18 @@
         #{rank} of {bouquet.words.length} words
       {/if}
       {#if chosen && isRareFind(chosen.word)}· <b>Rare find!</b>{/if}
+      {#if cut}
+        · {cut.line ? `The cut was ${cut.line}, and ${cut.words.size} made it` : "There was no cut left"}
+        {#if step.lowered}
+          · Lowered {step.lowered == 1 ? "once" : `${step.lowered} times`}
+        {/if}
+      {/if}
+      {#if cut && missed.length}· Missed it: {missed.join(", ")}{/if}
       {#if step.note}· {step.note}{/if}
     </p>
 
     <div class="bouquet">
-      <Bouquet {bouquet} {lit} fit on:pick={(e) => pick(e.detail)} />
+      <Bouquet {bouquet} cut={shades} {lit} fit on:pick={(e) => pick(e.detail)} />
     </div>
   </div>
 

@@ -1,11 +1,14 @@
 <script lang="ts">
   /* End the game with words still on the board. Asks first, and says how much is left. */
-  import { giveUp, letterLimit, letters, mode } from "./stores";
+  import { cut, giveUp, letterLimit, letters, mode } from "./stores";
+  import Ask from "./Ask.svelte";
   import { boardText } from "./bouquet";
   import { growBouquet } from "./words";
 
   let asking = false;
-  $: words = $growBouquet(boardText($letters)).words;
+  $: bouquet = $growBouquet(boardText($letters));
+  $: words = bouquet.words;
+  $: makers = $cut?.words.size;
   $: long = words.filter((w) => w.length > 5).length;
   // Where the letters never run out, stopping isn't giving up
   $: action = letterLimit($mode) < Infinity ? "Give up" : "End game";
@@ -21,20 +24,18 @@
 {#if words.length}
   <button class="open" on:click={ask}>{action}</button>
   {#if asking}
-    <div class="shade">
-      <div class="dialog" role="dialog" aria-label="{action}?">
-        <h2>{action}?</h2>
-        <p>
-          There {words.length == 1 ? "is" : "are"} still {words.length}
-          {words.length == 1 ? "word" : "words"} on the board{#if long}, {long} of
-            them with 6 letters or more{/if}. You can see what you missed in the review.
-        </p>
-        <div class="choices">
-          <button on:click={() => (asking = false)}>Keep looking</button>
-          <button class="end" on:click={giveUp}>{action}</button>
-        </div>
-      </div>
-    </div>
+    <Ask
+      title="{action}?"
+      stay="Keep looking"
+      go={action}
+      on:stay={() => (asking = false)}
+      on:go={giveUp}
+    >
+      There {words.length == 1 ? "is" : "are"} still {words.length}
+      {words.length == 1 ? "word" : "words"} on the board{#if long}, {long} of
+        them with 6 letters or more{/if}{#if $cut?.line}, and {makers} that
+        {makers == 1 ? "makes" : "make"} the cut{/if}. You can see what you missed in the review.
+    </Ask>
   {/if}
 {/if}
 
@@ -50,26 +51,4 @@
     text-underline-offset: 3px;
     white-space: nowrap;
   }
-  .shade {
-    position: fixed;
-    inset: 0;
-    z-index: 999;
-    display: grid;
-    place-items: center;
-    background: #0006;
-  }
-  .dialog {
-    box-sizing: border-box;
-    width: min(360px, calc(100vw - 32px));
-    padding: 24px;
-    border-radius: 12px;
-    background: white;
-    color: var(--off-black);
-    text-align: center;
-  }
-  h2 { margin: 0; }
-  p { line-height: 1.4; }
-  .choices { display: flex; justify-content: center; gap: 12px; }
-  .choices button { padding: 12px 16px; border: 1px solid; }
-  .choices .end { background: var(--off-black); color: white; }
 </style>

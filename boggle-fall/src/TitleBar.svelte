@@ -10,12 +10,16 @@
     TIMED,
     letterLimit,
     LENGTHS,
+    cutting,
     minLength,
     changeLength,
     changeMode,
     changeSize,
     supply,
+    gameOver,
+    words,
   } from "./stores";
+  import Ask from "./Ask.svelte";
   import GameHistory from "./GameHistory.svelte";
   import Countdown from "./Countdown.svelte";
   import Hints from "./Hints.svelte";
@@ -24,16 +28,32 @@
   $: limited = letterLimit($mode) < Infinity;
   let info = false;
 
+  const CUT = "cut";
   // Head to head is its own page, but this is where people look for it
   const VERSUS = "versus";
-  function pickMode(e: Event) {
+
+  /* Every menu here ends the game you're in, so check first if there's anything to lose */
+  let asking: { leaving: boolean; go: () => void } | null = null;
+  function pick(e: Event, current: string | number, change: (value: string) => void) {
     let select = e.currentTarget as HTMLSelectElement;
-    if (select.value == VERSUS) {
-      select.value = $mode;
-      window.location.href = "/versus";
-    } else {
-      changeMode(select.value);
-    }
+    let { value } = select;
+    select.value = String(current); // until it's really changed
+    select.blur(); // or typing a word would change it again
+    let go = () => {
+      asking = null;
+      change(value);
+    };
+    if ($words.length && !$gameOver) asking = { leaving: value == VERSUS, go };
+    else go();
+  }
+  // The clock can run out while you're deciding, and then there's nothing to lose
+  $: if ($gameOver) asking = null;
+
+  const pickWords = (value: string) =>
+    value == CUT ? changeLength(LENGTHS[0], true) : changeLength(Number(value));
+  function pickMode(value: string) {
+    if (value == VERSUS) window.location.href = "/versus";
+    else changeMode(value);
   }
 
   let innerWidth = 0;
@@ -57,7 +77,7 @@
   <button on:click={() => (info = !info)}>?</button>
   <select
     value={$size}
-    on:change={(e) => changeSize(Number(e.currentTarget.value))}
+    on:change={(e) => pick(e, $size, (value) => changeSize(Number(value)))}
     aria-label="Board size"
   >
     {#each SIZES as n}
@@ -65,15 +85,20 @@
     {/each}
   </select>
   <select
-    value={$minLength}
-    on:change={(e) => changeLength(Number(e.currentTarget.value))}
-    aria-label="Shortest word allowed"
+    value={$cutting ? CUT : $minLength}
+    on:change={(e) => pick(e, $cutting ? CUT : $minLength, pickWords)}
+    aria-label="Which words count"
   >
     {#each LENGTHS as n}
       <option value={n}>{n}+</option>
     {/each}
+    <option value={CUT}>Cut</option>
   </select>
-  <select value={$mode} on:change={pickMode} aria-label="Game mode">
+  <select
+    value={$mode}
+    on:change={(e) => pick(e, $mode, pickMode)}
+    aria-label="Game mode"
+  >
     {#each modesFor($size) as m (m)}
       <option value={m}>{maybeShorten(m, innerWidth)}</option>
     {/each}
@@ -89,6 +114,19 @@
     <Score {score}></Score>
   </div>
 </div>
+{#if asking}
+  <Ask
+    title={asking.leaving ? "Leave this game?" : "Start over?"}
+    stay="Keep playing"
+    go={asking.leaving ? "Leave" : "Start over"}
+    on:stay={() => (asking = null)}
+    on:go={asking.go}
+  >
+    {asking.leaving ? "Head to Head is a separate game." : "Changing this starts a new game."}
+    You'll lose the {$words.length == 1 ? "word" : `${$words.length} words`} and {score} points
+    you have so far.
+  </Ask>
+{/if}
 {#if info}
   <div class="info" in:fly={{ x: -300 }} out:fade>
     <h2>
@@ -118,6 +156,19 @@
       <p>
         The clock starts when you pick your first letter, and the letters never
         run out. Letting go of a swipe takes the word right away.
+      </p>
+    {/if}
+    {#if $cutting}
+      <h2>The Cut</h2>
+      <p>
+        Only the best words count. Each board has a cut: what its fifteenth-best word
+        is worth, or the average if that's more. Gold flowers
+        make it, and gray ones don't. Try one that misses and its flower turns dusky pink. The
+        cut moves every time you take a word.
+      </p>
+      <p>
+        Stuck? Lower the cut to let in at least five more words, as often as you like.
+        It goes back up once you take one.
       </p>
     {/if}
     <h2>The bouquet</h2>

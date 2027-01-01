@@ -8,6 +8,7 @@
     toLetters,
     bestGame,
     letterLimit,
+    cutting,
     mode,
     letters,
     newGame,
@@ -20,6 +21,8 @@
   let reviewing = false;
   $: limited = letterLimit($mode) < Infinity;
   $: leftOver = $letters.filter((l) => l.letter).length;
+
+  $: lowerings = $steps.reduce((sum, step) => sum + (step.lowered ?? 0), 0);
 
   let scores: { [key: string]: number } = {};
   let bestScore: number;
@@ -43,6 +46,11 @@
     {$words.length} word{$words.length == 1 ? "" : "s"}{#if limited}, {leftOver ||
         "no"} letter{leftOver == 1 ? "" : "s"} left on the board{/if}
   </p>
+  {#if $cutting}
+    <p>
+      {lowerings ? `You lowered the cut ${lowerings == 1 ? "once" : `${lowerings} times`}` : "You never lowered the cut!"}
+    </p>
+  {/if}
   {#if $bestGame}<h2>Your high score is {$bestGame.score}</h2>{/if}
   <button on:click={newGame}>New Game</button>
   {#if $steps.length}
@@ -61,6 +69,7 @@
       stop: step.path.length ? undefined : limited ? "You gave up" : "You stopped",
     }))}
     grow={$growBouquet}
+    cutting={$cutting}
     on:close={() => (reviewing = false)}
   />
 {/if}

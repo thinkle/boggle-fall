@@ -20,25 +20,33 @@
     mode,
     size,
     startClock,
+    minLength,
+    missedCut,
+    missCut,
+    cut,
+    lowerCut,
     TIMED,
   } from "./stores";
   import { flip } from "svelte/animate";
   import { fly } from "svelte/transition";
   import { derived } from "svelte/store";
-  import { counts, scoreWord } from "./words";
+  import { counts, isWord, scoreWord } from "./words";
   import Confirm from "./Confirm.svelte";
   import GiveUp from "./GiveUp.svelte";
   import { createTracer } from "./tracer";
 
   let grid: HTMLDivElement;
 
-  $: if ($selected.length) startClock();
+  $: if ($selected.length) {
+    startClock();
+    $missedCut = null;
+  }
 
   let lastScoreGap = -1;
   let lastScore = 0;
   let lastWord = "";
   $: selectedWord = toLetters($selected);
-  $: ready = $counts(selectedWord);
+  $: ready = $counts($selected);
 
   function doFinishWord() {
     let wordString = toLetters($selected);
@@ -54,6 +62,20 @@
     }
     closeGaps();
     resetInput();
+  }
+
+  /* Let go of a word that doesn't count, saying why if it's only that it missed the cut */
+  function refuse() {
+    let word = toLetters($selected);
+    let missed = word.length >= $minLength && isWord(word) && !$counts($selected);
+    resetInput();
+    if (missed) missCut(word, scoreWord(word));
+  }
+
+  function lower(e: MouseEvent) {
+    lowerCut();
+    // Or Enter, for a typed word, would press this again
+    (e.currentTarget as HTMLElement).blur();
   }
 
   function resetInput() {
@@ -108,8 +130,7 @@
     },
     release: () => {
       // Not `ready`, which may not have caught up with the last letter yet
-      let word = toLetters($selected);
-      if (!$counts(word)) resetInput();
+      if (!$counts($selected)) refuse();
       else if ($mode == TIMED) doFinishWord();
     },
   });
@@ -151,7 +172,7 @@
     }
     if (e.key == "Return" || e.key == "Enter") {
       if (ready) doFinishWord();
-      else resetInput();
+      else refuse();
     }
     if (e.key == "Tab" || e.key == "ArrowRight") {
       if (keyboardPatterns.length > 1) {
@@ -258,10 +279,13 @@
     {ready}
     color="rgb(216, 0, 83)"
     on:take={doFinishWord}
-    on:clear={resetInput}
+    on:clear={refuse}
   />
   <!-- Off to the side, so tapping the + twice can't hit it -->
   <div class="give-up"><GiveUp /></div>
+  {#if $cut?.line && !$selected.length}
+    <button class="lower" on:click={lower}>Lower the cut</button>
+  {/if}
 </div>
 
 <style>
@@ -316,6 +340,21 @@
     inset-block: 0;
     display: grid;
     align-items: center; /* not a transform, which would trap the dialog in here */
+  }
+  .lower {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 10px 12px;
+    border: none;
+    background: none;
+    box-shadow: none;
+    color: #666;
+    font-size: 1rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    white-space: nowrap;
   }
   .feedback-holder {
     height: 2em;

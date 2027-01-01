@@ -15,6 +15,10 @@ export let minLength: Writable<number> = writable(
 );
 minLength.subscribe(($length) => localStorage.setItem("minLength", String($length)));
 
+/* Playing The Cut, where only the best words on the board count (cut.ts) */
+export let cutting: Writable<boolean> = writable(localStorage.getItem("cut") == "yes");
+cutting.subscribe(($cutting) => localStorage.setItem("cut", $cutting ? "yes" : ""));
+
 export const INFINITE = "∞ Words";
 export const TIMED = "Two Minutes!";
 export const TIME_LIMIT_MS = 2 * 60 * 1000;
@@ -51,6 +55,7 @@ import { letterbank } from "./letterbank";
 import { derived, get, writable } from "svelte/store";
 import type { Writable } from "svelte/store";
 import { boardText, type Step } from "./bouquet";
+import type { Cut } from "./cut";
 import { PseudoRandomGenerator, generateDailySeed } from "./pseudorandom";
 import { SHUFFLE_TRIES, joinIslands, shuffled } from "./endgame";
 export { letterbank };
@@ -201,6 +206,8 @@ export let shuffles = writable(0);
 
 export function applyShuffle(board: Letter[]) {
   selected.set([]);
+  tried.set([]);
+  lowered.set(0);
   letters.set(board);
   shuffles.update((n) => n + 1);
 }
@@ -228,6 +235,9 @@ export function startGame(seed: number, seedMode: "daily" | "random") {
   words.set([]);
   steps.set([]);
   selected.set([]);
+  missedCut.set(null);
+  tried.set([]);
+  lowered.set(0);
   score.set(0);
   clockEnds.set(0);
   gameOver.set(false);
@@ -259,8 +269,9 @@ export function changeMode(newMode: Mode) {
 }
 
 /* The same goes for how short a word can be */
-export function changeLength(newLength: number) {
+export function changeLength(newLength: number, cut = false) {
   minLength.set(newLength);
+  cutting.set(cut);
   restart();
 }
 
@@ -302,6 +313,7 @@ export type GameHistory = {
   mode: Mode;
   size?: number; // missing from when they were all 5×5
   minLength?: number; // missing from when two letters were enough
+  cut?: boolean; // whether it was The Cut
   seed?: number;
   seedMode?: "daily" | "random";
 };
@@ -331,11 +343,16 @@ gameHistory.subscribe(($history) => {
 });
 
 export let bestGame = derived(
-  [gameHistory, mode, size, minLength],
-  ([$gameHistory, $mode, $size, $minLength]) => {
+  [gameHistory, mode, size, minLength, cutting],
+  ([$gameHistory, $mode, $size, $minLength, $cutting]) => {
     let highest: GameHistory | null = null;
     for (let h of $gameHistory) {
-      if (h.mode == $mode && sizeOfGame(h) == $size && lengthOfGame(h) == $minLength) {
+      if (
+        h.mode == $mode &&
+        sizeOfGame(h) == $size &&
+        lengthOfGame(h) == $minLength &&
+        !!h.cut == $cutting
+      ) {
         if (!highest || h.score > highest.score) {
           highest = h;
         }
@@ -350,6 +367,26 @@ export let score = writable(0);
 
 export let bestCurrentScore = writable(0);
 
+/* What makes the cut on this board, or null if every word counts */
+export let cut: Writable<Cut | null> = writable(null);
+/* The last real word that wasn't good enough */
+export let missedCut: Writable<{ word: string; points: number } | null> = writable(null);
+/* All of them on this board, to show in the bouquet */
+export let tried: Writable<string[]> = writable([]);
+
+/* How many times the cut has been lowered for this board */
+export let lowered = writable(0);
+
+export function lowerCut() {
+  missedCut.set(null);
+  lowered.update((n) => n + 1);
+}
+
+export function missCut(word: string, points: number) {
+  missedCut.set({ word, points });
+  tried.update(($tried) => ($tried.includes(word) ? $tried : [...$tried, word]));
+}
+
 /* Every word taken this game and the board it came from, for looking back over. If
    you gave up, the last is the board you left, with an empty path. */
 export let steps: Writable<Step[]> = writable([]);
@@ -357,7 +394,19 @@ export let steps: Writable<Step[]> = writable([]);
 export function recordStep() {
   let $letters = get(letters);
   let path = get(selected).map((l) => $letters.indexOf(l));
-  steps.update(($steps) => [...$steps, { board: boardText($letters), path }]);
+  let $tried = get(tried);
+  let $lowered = get(lowered);
+  steps.update(($steps) => [
+    ...$steps,
+    {
+      board: boardText($letters),
+      path,
+      ...($tried.length && { tried: $tried }),
+      ...($lowered && { lowered: $lowered }),
+    },
+  ]);
+  tried.set([]);
+  lowered.set(0);
 }
 
 /* Stop with words still on the board */

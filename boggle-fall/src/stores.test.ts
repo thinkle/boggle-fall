@@ -201,6 +201,46 @@ test("each shortest word has its own high score, and is remembered", async () =>
   expect(get(game.minLength)).toBe(4);
 });
 
+test("words that miss the cut are kept with their board, once each", () => {
+  game.missCut("cat", 5);
+  game.missCut("dog", 6);
+  game.missCut("cat", 5);
+  expect(get(game.missedCut)).toEqual({ word: "cat", points: 5 });
+  game.selected.set([board()[3]]);
+  game.recordStep();
+  expect(get(game.steps)[0].tried).toEqual(["cat", "dog"]);
+  expect(get(game.tried)).toEqual([]);
+});
+
+test("lowering the cut is only for the board you're on", () => {
+  game.lowerCut();
+  game.lowerCut();
+  game.selected.set([board()[3]]);
+  game.recordStep();
+  expect([get(game.steps)[0].lowered, get(game.lowered)]).toEqual([2, 0]);
+  game.lowerCut();
+  game.startGame(7, "random");
+  expect(get(game.lowered)).toBe(0);
+});
+
+const spell = (word: string) => [...word].map((letter, id) => ({ id: -id, letter }));
+
+test("The Cut has its own high score, and only takes words that make it", async () => {
+  let { counts } = await import("./words");
+  game.changeLength(3, true);
+  expect(get(game.cutting)).toBe(true);
+  game.gameHistory.update((h) => [
+    ...h,
+    { words: ["cat"], score: 30, date: new Date(), mode: get(game.mode), size: 5, minLength: 3 },
+    { words: ["cat"], score: 9, date: new Date(), mode: get(game.mode), size: 5, minLength: 3, cut: true },
+  ]);
+  expect(get(game.bestGame)?.score).toBe(9);
+  game.cut.set({ line: 12, words: new Set() });
+  expect(["cat", "jumped"].filter((w) => get(counts)(spell(w)))).toEqual(["jumped"]);
+  game.changeLength(3);
+  expect(get(game.bestGame)?.score).toBe(30);
+});
+
 test("old games that used two-letter words don't count as 3+", () => {
   let old = { date: new Date(), mode: "75 Letters", seed: 1 };
   game.gameHistory.set([
@@ -215,7 +255,7 @@ test("only words long enough count, or get a flower", async () => {
   let text = "cat" + "xes" + "xxx"; // cat, cats, east...
   for (let n of game.LENGTHS) {
     game.changeLength(n);
-    expect(["go", "cat", "cats", "crane"].filter(get(counts)).length).toBe(6 - n);
+    expect(["go", "cat", "cats", "crane"].filter((w) => get(counts)(spell(w))).length).toBe(6 - n);
     expect(get(growBouquet)(text).words.every((w) => w.length >= n)).toBe(true);
   }
 });
