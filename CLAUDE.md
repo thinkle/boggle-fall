@@ -25,8 +25,7 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
   `minLength` is the shortest word allowed (3, 4 or 5). High scores are per size, length and mode; finished boards are per size
   only. Scores from when two letters were allowed are under 2+ if they used any. The board shrinks to fit (`--cell` in `GameGrid.svelte`).
 - The Cut (`src/cut.ts`, solo only so far) is a choice beside the word lengths: a word has to score at least what the board's
-  tenth-best familiar word does (and no less than the average), or be the best word for any of its letters, so that one K can't be in
-  everything that counts. The `cut` store is null when it's off. Words that miss are kept in `tried`, for the bouquet. Its high scores are separate.
+  fifteenth-best familiar word does, and no less than the average. The `cut` store is null when it's off. Words that miss are kept in `tried`, for the bouquet. Its high scores are separate.
 - Solo deals today's board (the same for everyone at that size) until you've finished it, then random ones. A finished board
   can be reviewed, so it's never dealt to you again: not by New Game, changing mode or reloading (`newGame` in `stores.ts`).
 - Both modes share their endgame, `src/endgame.ts`: once the letters run out, islands slide together, and

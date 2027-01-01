@@ -224,10 +224,8 @@ test("The Cut has its own high score, and only takes words that make it", async 
     { words: ["cat"], score: 9, date: new Date(), mode: get(game.mode), size: 5, minLength: 3, cut: true },
   ]);
   expect(get(game.bestGame)?.score).toBe(9);
-  game.cut.set({ line: 12, bestAt: Array(25).fill(50), words: new Set() });
-  game.letters.set(spell("catjumped"));
-  expect(get(counts)(board().slice(0, 3))).toBe(false);
-  expect(get(counts)(board().slice(3))).toBe(true);
+  game.cut.set({ line: 12, words: new Set() });
+  expect(["cat", "jumped"].filter((w) => get(counts)(spell(w)))).toEqual(["jumped"]);
   game.changeLength(3);
   expect(get(game.bestGame)?.score).toBe(30);
 });

@@ -132,10 +132,9 @@
     {#if $cutting}
       <h2>The Cut</h2>
       <p>
-        Only the best words count. Each board has a cut: what its tenth-best word
-        is worth, or the average if that's more. A word also makes it if it's the best
-        one for any of its letters, so look all over the board. Gold flowers make it,
-        and gray ones don't. Try one that misses and its flower turns dusky pink. The
+        Only the best words count. Each board has a cut: what its fifteenth-best word
+        is worth, or the average if that's more. Gold flowers
+        make it, and gray ones don't. Try one that misses and its flower turns dusky pink. The
         cut moves every time you take a word.
       </p>
     {/if}
