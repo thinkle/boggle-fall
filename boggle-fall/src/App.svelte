@@ -20,6 +20,7 @@
     minLength,
     cutting,
     tried,
+    lowered,
     size,
     gameOver,
     prng,
@@ -61,6 +62,7 @@
         grow={$growBouquet}
         cutting={$cutting}
         tried={$tried}
+        lowered={$lowered}
         last={$steps.at(-1) ?? null}
         color="#ff4488"
       />

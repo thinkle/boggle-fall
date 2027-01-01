@@ -137,6 +137,10 @@
         make it, and gray ones don't. Try one that misses and its flower turns dusky pink. The
         cut moves every time you take a word.
       </p>
+      <p>
+        Stuck? Lower the cut to let in at least five more words, as often as you like.
+        It goes back up once you take one.
+      </p>
     {/if}
     <h2>The bouquet</h2>
     <p>

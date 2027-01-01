@@ -212,6 +212,17 @@ test("words that miss the cut are kept with their board, once each", () => {
   expect(get(game.tried)).toEqual([]);
 });
 
+test("lowering the cut is only for the board you're on", () => {
+  game.lowerCut();
+  game.lowerCut();
+  game.selected.set([board()[3]]);
+  game.recordStep();
+  expect([get(game.steps)[0].lowered, get(game.lowered)]).toEqual([2, 0]);
+  game.lowerCut();
+  game.startGame(7, "random");
+  expect(get(game.lowered)).toBe(0);
+});
+
 const spell = (word: string) => [...word].map((letter, id) => ({ id: -id, letter }));
 
 test("The Cut has its own high score, and only takes words that make it", async () => {

@@ -17,6 +17,8 @@
       Makes the cut!
     {:else if missed}
       {missed.word.toUpperCase()} is #{rank}: {missed.points}, and the cut is {$cut.line}
+    {:else if !$cut.line}
+      No cut. Any word counts
     {:else}
       The cut is <b>{$cut.line}</b>. {makers} word{makers == 1 ? " makes" : "s make"} it
     {/if}

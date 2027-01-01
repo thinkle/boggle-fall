@@ -23,6 +23,8 @@
     minLength,
     missedCut,
     missCut,
+    cut,
+    lowerCut,
     TIMED,
   } from "./stores";
   import { flip } from "svelte/animate";
@@ -68,6 +70,12 @@
     let missed = word.length >= $minLength && isWord(word) && !$counts($selected);
     resetInput();
     if (missed) missCut(word, scoreWord(word));
+  }
+
+  function lower(e: MouseEvent) {
+    lowerCut();
+    // Or Enter, for a typed word, would press this again
+    (e.currentTarget as HTMLElement).blur();
   }
 
   function resetInput() {
@@ -275,6 +283,9 @@
   />
   <!-- Off to the side, so tapping the + twice can't hit it -->
   <div class="give-up"><GiveUp /></div>
+  {#if $cut?.line && !$selected.length}
+    <button class="lower" on:click={lower}>Lower the cut</button>
+  {/if}
 </div>
 
 <style>
@@ -329,6 +340,21 @@
     inset-block: 0;
     display: grid;
     align-items: center; /* not a transform, which would trap the dialog in here */
+  }
+  .lower {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 10px 12px;
+    border: none;
+    background: none;
+    box-shadow: none;
+    color: #666;
+    font-size: 1rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    white-space: nowrap;
   }
   .feedback-holder {
     height: 2em;

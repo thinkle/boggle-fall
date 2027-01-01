@@ -9,8 +9,9 @@ export const boardText = (cells: ({ letter: string } | null)[]) =>
   cells.map((c) => c?.letter || GAP).join("");
 
 /* A word someone played, and the board they found it on */
-export type Step = { board: string; path: number[]; tried?: string[] };
-// path is cells, in order. tried is words that missed the cut (cut.ts)
+export type Step = { board: string; path: number[]; tried?: string[]; lowered?: number };
+// path is cells, in order. tried is words that missed the cut, and lowered is how many
+// times it was lowered (cut.ts)
 
 export type Stem = {
   path: number[];

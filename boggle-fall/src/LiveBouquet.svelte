@@ -14,6 +14,7 @@
   export let color: string;
   export let cutting = false; // fade the words that miss the cut (cut.ts)
   export let tried: string[] = []; // the ones that missed it
+  export let lowered = 0; // how many times it's been lowered
 
   const LIT_MS = 1800;
   let lit: Step | null = null;
@@ -33,7 +34,7 @@
 
   $: bouquet = lit ? grow(lit.board, lit.path) : grow(board);
   $: cut = cutting ? {
-    made: cutFor(grow(lit ? lit.board : board)).words,
+    made: (lit ? cutFor(grow(lit.board), lit.lowered) : cutFor(grow(board), lowered)).words,
     tried: new Set(lit ? lit.tried : tried),
   } : null;
 </script>

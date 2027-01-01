@@ -207,6 +207,7 @@ export let shuffles = writable(0);
 export function applyShuffle(board: Letter[]) {
   selected.set([]);
   tried.set([]);
+  lowered.set(0);
   letters.set(board);
   shuffles.update((n) => n + 1);
 }
@@ -236,6 +237,7 @@ export function startGame(seed: number, seedMode: "daily" | "random") {
   selected.set([]);
   missedCut.set(null);
   tried.set([]);
+  lowered.set(0);
   score.set(0);
   clockEnds.set(0);
   gameOver.set(false);
@@ -372,6 +374,14 @@ export let missedCut: Writable<{ word: string; points: number } | null> = writab
 /* All of them on this board, to show in the bouquet */
 export let tried: Writable<string[]> = writable([]);
 
+/* How many times the cut has been lowered for this board */
+export let lowered = writable(0);
+
+export function lowerCut() {
+  missedCut.set(null);
+  lowered.update((n) => n + 1);
+}
+
 export function missCut(word: string, points: number) {
   missedCut.set({ word, points });
   tried.update(($tried) => ($tried.includes(word) ? $tried : [...$tried, word]));
@@ -385,11 +395,18 @@ export function recordStep() {
   let $letters = get(letters);
   let path = get(selected).map((l) => $letters.indexOf(l));
   let $tried = get(tried);
+  let $lowered = get(lowered);
   steps.update(($steps) => [
     ...$steps,
-    { board: boardText($letters), path, ...($tried.length && { tried: $tried }) },
+    {
+      board: boardText($letters),
+      path,
+      ...($tried.length && { tried: $tried }),
+      ...($lowered && { lowered: $lowered }),
+    },
   ]);
   tried.set([]);
+  lowered.set(0);
 }
 
 /* Stop with words still on the board */

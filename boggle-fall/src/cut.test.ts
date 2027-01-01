@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { gardener } from "./bouquet";
-import { TOP_WORDS, cutFor, rankOf } from "./cut";
+import { MORE_WORDS, TOP_WORDS, cutFor, rankOf } from "./cut";
 import { makeDictionary } from "./versus/rules";
 
 // On a 4×4 board of different letters, each word is found once
@@ -19,6 +19,19 @@ test("the line is the score of the last of the top words, and ties with it make 
 
 test("with few words left, they have to be average or better", () => {
   expect(cutFor(bouquetOf({ ab: 20, bc: 6, cd: 5 })).line).toBe(11);
+});
+
+test("lowering it lets in more each time, until anything counts", () => {
+  let words = "ab bc cd ef fg gh ij jk kl mn no op ae bf cg dh ei fj gk hl im jn ko lp af be bg cf ch dg".split(" ");
+  let bouquet = bouquetOf(Object.fromEntries(words.map((w, i) => [w, 100 - i])));
+  let sizes = [0, 1, 2, 3, 4].map((n) => cutFor(bouquet, n).words.size);
+  expect(sizes).toEqual([TOP_WORDS, TOP_WORDS + MORE_WORDS, 25, 30, 30]);
+  expect([1, 3, 4].map((n) => cutFor(bouquet, n).line)).toEqual([81, 71, 0]);
+});
+
+test("lowering it does something even when the average set it", () => {
+  let bouquet = bouquetOf({ ab: 20, bc: 6, cd: 5 });
+  expect(cutFor(bouquet, 1)).toEqual({ line: 0, words: new Set(["ab", "bc", "cd"]) });
 });
 
 test("a scrap doesn't count just because there's nothing better in its corner", () => {
