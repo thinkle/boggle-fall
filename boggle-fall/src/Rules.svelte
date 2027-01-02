@@ -22,6 +22,7 @@
       <tr><th scope="row">{n} letters</th><td>{bonusText("x".repeat(n)) || "none"}</td></tr>
     {/each}
   </table>
+  <slot />
 </details>
 
 <style>
@@ -29,6 +30,9 @@
     width: min(100%, 340px);
     margin: 0 auto;
     text-align: center;
+  }
+  details :global(p) {
+    margin: 0 auto 10px;
   }
   summary {
     padding: 12px;

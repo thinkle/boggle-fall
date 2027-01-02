@@ -19,6 +19,7 @@
     voteRules,
     you,
   } from "./connection";
+  import { CLASH_MS } from "./room";
   import { parseCode } from "./codes";
   import { PLAYER_COLORS, colorVariables } from "./colors";
   import { boardText } from "../bouquet";
@@ -404,11 +405,11 @@
             checked={me?.votes.minLength?.choice == n}
             on:change={() => voteRules({ minLength: n })}
           />
-          {n}+ letters
+          {n}+
           <VoteDots {players} setting="minLength" choice={n} />
         </label>
       {/each}
-      <label class="choice" class:chosen={$game.minLength == CUT}>
+      <label class="choice cut" class:chosen={$game.minLength == CUT}>
         <input
           type="radio"
           name="min"
@@ -416,10 +417,10 @@
           on:change={() => voteRules({ minLength: CUT })}
         />
         The Cut
+        <small>dynamic score cutoff</small>
         <VoteDots {players} setting="minLength" choice={CUT} />
       </label>
     </fieldset>
-    <p>The Cut: dynamic score cutoff</p>
     <fieldset>
       <legend>Board size</legend>
       {#each BOARD_SIZES as n}
@@ -441,7 +442,13 @@
     {#if !enough}
       <p>Waiting for someone to join…</p>
     {/if}
-    <Rules />
+    <Rules>
+      <p>If two players swipe the same word at the same time, neither gets it.</p>
+      <p>
+        If two players use the same letters within {CLASH_MS / 1000} seconds of each other, the
+        higher scoring word gets the letters.
+      </p>
+    </Rules>
     <button class="link" on:click={closeGame}>{$game.open ? "Leave game" : `Leave game ${$code}`}</button>
   {/if}
 </div>
@@ -467,7 +474,7 @@
   }
   h1 { font-size: 2.5rem; margin: 24px 0 8px; text-align: center; }
   h2 { font-size: 1.25rem; margin: 0; color: var(--player); overflow-wrap: anywhere; }
-  p { margin: 0; text-align: center; max-width: 32ch; }
+  p { margin: 0 auto; text-align: center; max-width: 32ch; }
   .banner { font-weight: bold; }
   form { display: grid; gap: 12px; width: min(100%, 340px); }
   .big { width: min(100%, 320px); padding: 24px; border: 1px solid; font-size: 1.75rem; font-weight: bold; }
@@ -487,6 +494,8 @@
   .votes .quiet { padding-inline: 12px; }
   .ended { font-size: 1.75rem; font-weight: bold; }
   .choice { flex: 1; text-align: center; padding: 14px 4px; border: 1px solid; border-radius: 8px; }
+  .choice.cut { flex: 1.5; }
+  .choice small { display: block; font-size: 0.8rem; line-height: 1.1; }
   .choice input { position: absolute; opacity: 0; }
   .choice.chosen { background: var(--off-black); color: white; }
   .choice:focus-within { outline: 3px solid var(--p0); outline-offset: 2px; }
