@@ -13,11 +13,11 @@ const MIN_LENGTH = 3;
 const MAX = 10;
 // What makes a letter easy: 0 is how many words run through each tile of it, 1 is how many of
 // the words on a board have it at all, which also counts how often it falls
-const COMMONNESS = 0.5;
+const COMMONNESS = 0.3;
 // The easiest this many letters set the bar for 1 point
 const EASIEST = 2;
 // What a letter gains each time it gets half as easy as that
-const PER_HALVING = 1.25;
+const PER_HALVING = 1.65;
 
 const file = (name: string) => new URL(name, import.meta.url);
 const familiar = makeDictionary(parseWords(readFileSync(file("./familiar.txt"), "utf8")));
