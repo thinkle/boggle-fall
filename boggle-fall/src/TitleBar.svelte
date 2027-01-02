@@ -22,6 +22,7 @@
   import Ask from "./Ask.svelte";
   import GameHistory from "./GameHistory.svelte";
   import Countdown from "./Countdown.svelte";
+  import Rules from "./Rules.svelte";
   import Hints from "./Hints.svelte";
   import { shorten } from "./util";
   export let score: number;
@@ -87,7 +88,7 @@
   <select
     value={$cutting ? CUT : $minLength}
     on:change={(e) => pick(e, $cutting ? CUT : $minLength, pickWords)}
-    aria-label="Which words count"
+    aria-label="Minimum word length"
   >
     {#each LENGTHS as n}
       <option value={n}>{n}+</option>
@@ -140,6 +141,7 @@
     </h2>
     <p>Swipe to make words by connecting adjacent letters. They need at least {$minLength} letters.</p>
     <p>Longer words and rarer letters get you more points.</p>
+    <Rules />
     <p>
       After you use letters, they fall into your word list and new letters fall
       into their place.
@@ -159,8 +161,7 @@
     {#if $cutting}
       <h2>The Cut</h2>
       <p>
-        Only the best words on the board count: the gold flowers. The cut moves every time
-        you take one. Stuck? Lower it.
+        Dynamic score cutoff: only the gold flowers count.
       </p>
     {/if}
     <h2>The bouquet</h2>

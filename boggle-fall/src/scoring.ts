@@ -52,6 +52,14 @@ export function getMultiplier(word: string) {
   return lengthMultiplier;
 }
 
+/* How a word's length changes its score, or nothing if it doesn't */
+export function bonusText(word: string) {
+  let multiplier = getMultiplier(word);
+  if (multiplier == 1) return "";
+  if (multiplier == 0.5) return "½";
+  return multiplier < 2 ? `+${(multiplier - 1) * 100}%` : `×${multiplier}`;
+}
+
 /* What to say about a word, given the best that was on the board */
 export function praise(score: number, best: number) {
   let share = score / best;

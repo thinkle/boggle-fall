@@ -34,6 +34,7 @@
     type GameState,
     type Move,
   } from "./rules";
+  import Rules from "../Rules.svelte";
   import VersusBoard from "./VersusBoard.svelte";
   import VoteDots from "./VoteDots.svelte";
   import WordHistory from "./WordHistory.svelte";
@@ -392,12 +393,9 @@
           </section>
         {/each}
       </div>
-      <p>
-        A better word can steal your letters.
-      </p>
     {/if}
     <fieldset>
-      <legend>Which words count</legend>
+      <legend>Minimum word length</legend>
       {#each WORD_LENGTHS as n}
         <label class="choice" class:chosen={$game.minLength == n}>
           <input
@@ -421,9 +419,7 @@
         <VoteDots {players} setting="minLength" choice={CUT} />
       </label>
     </fieldset>
-    {#if $game.minLength == CUT}
-      <p>Only the best words count.</p>
-    {/if}
+    <p>The Cut: dynamic score cutoff</p>
     <fieldset>
       <legend>Board size</legend>
       {#each BOARD_SIZES as n}
@@ -445,6 +441,7 @@
     {#if !enough}
       <p>Waiting for someone to join…</p>
     {/if}
+    <Rules />
     <button class="link" on:click={closeGame}>{$game.open ? "Leave game" : `Leave game ${$code}`}</button>
   {/if}
 </div>

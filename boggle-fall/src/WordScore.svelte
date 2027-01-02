@@ -3,26 +3,11 @@
   export let counts = false; // whether you could take it
   export let word : string;
   import { scoreWord } from './letterValues';
-  import { getMultiplier } from './scoring';   
-  let multiplier : number = 1;
+  import { bonusText } from './scoring';   
   let score = 0;
   $: score = scoreWord(word);
 
-  let multiplierString : string;
-  $: multiplier = getMultiplier(word);
-  $: multiplierString = getMultiplierString(multiplier);
-
-  function getMultiplierString (multiplier : number) {
-    if (multiplier == 0.5) {
-      return '½';
-    } else if (multiplier < 2) {
-      let additional = multiplier - 1;
-      let percent = additional * 100;
-      return `+${percent}%`
-    } else {
-      return `×${multiplier}`
-    }
-  }
+  $: bonus = bonusText(word);
 </script>
 {#if word}
 {#if interactive}
@@ -32,9 +17,9 @@
 {/if}
 <div class="word-score">
   {score}
-  {#if multiplier != 1}
+  {#if bonus}
     <span class="multiplier">
-      {multiplierString}
+      {bonus}
     </span>
   {/if}
 </div>

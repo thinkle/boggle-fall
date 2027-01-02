@@ -33,7 +33,7 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
   can be reviewed, so it's never dealt to you again: not by New Game, changing mode or reloading (`newGame` in `stores.ts`).
 - The site opens on `Home.svelte`: Solo or Head to Head. Solo goes straight to the daily game, with the board sizes under the
   grid until you've taken a word; once a size's daily is finished, that size deals random boards. Head to Head offers Public or
-  Private. Keep all of these to labels: no taglines, tips or explanations. A link to a particular board (`#r…`, `#d…`) skips the
+  Private. `Rules.svelte` (letter points and length bonuses) is in the "?" panel and the head-to-head lobby. Keep all of these to labels: no taglines, tips or explanations. A link to a particular board (`#r…`, `#d…`) skips the
   front page, and the label above the board (Daily Game or Random Board) goes back to it without losing your game.
 - Changing any menu in the title bar ends the game, so it asks first once you have a word (`pick` in `TitleBar.svelte`).
 - Both modes share their endgame, `src/endgame.ts`: once the letters run out, islands slide together, and
