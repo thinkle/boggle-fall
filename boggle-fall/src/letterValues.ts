@@ -1,7 +1,8 @@
-/* What letters and words are worth. Apart from words.ts because head-to-head's screens
-   need it too, and they can't load solo's stores (see versus/imports.test.ts). */
-import wordList from "./wordsEn.txt?raw";
-import { computeLetterValues, scoreWordWith } from "./scoring";
+/* What letters and words are worth, in both modes. letterScores.json comes from
+   scoreLetters.ts. This is apart from words.ts because head-to-head can't load solo's
+   stores (see versus/imports.test.ts). */
+import letterScores from "./letterScores.json";
+import { scoreWordWith, type LetterValues } from "./scoring";
 
-export const letterValues = computeLetterValues(wordList);
+export const letterValues: LetterValues = letterScores;
 export const scoreWord = (word: string) => scoreWordWith(letterValues, word);

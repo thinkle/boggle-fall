@@ -2,35 +2,6 @@
 
 export type LetterValues = { [key: string]: number };
 
-// Minimum % of all letters in the word list => points for that letter
-const VALUE_THRESHOLDS: [number, number][] = [
-  [6, 1],
-  [4, 2],
-  [2.5, 3],
-  [1.5, 4],
-  [1, 5],
-  [0.8, 6],
-  [0.6, 7],
-  [0.25, 8],
-  [0.16, 9],
-];
-
-export function computeLetterValues(wordList: string): LetterValues {
-  let total = 0;
-  let frequencies: { [key: string]: number } = {};
-  for (let letter of wordList.replace(/[^A-Za-z]/g, "")) {
-    total++;
-    frequencies[letter] = (frequencies[letter] || 0) + 1;
-  }
-  let values: LetterValues = {};
-  for (let l in frequencies) {
-    let pct = (100 * frequencies[l]) / total;
-    let match = VALUE_THRESHOLDS.find(([min]) => pct > min);
-    values[l] = match ? match[1] : 10;
-  }
-  return values;
-}
-
 export function getMultiplier(word: string) {
   let lengthMultiplier = 1;
   if (word.length === 1 || word.length === 2) {

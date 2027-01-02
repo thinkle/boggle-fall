@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run --silent",
     "review-words": "node src/reviewWords.mjs",
+    "score-letters": "vite-node src/scoreLetters.ts",
     "check": "svelte-check --tsconfig ./tsconfig.json"
   },
   "devDependencies": {

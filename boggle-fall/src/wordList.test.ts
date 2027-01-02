@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import rawWords from "./wordsEn.txt?raw";
 import rawReview from "./word_review.txt?raw";
-import { computeLetterValues } from "./scoring";
+import { letterValues } from "./letterValues";
 import { familiar, isRareFind } from "./familiar";
 import { SOLO_ONLY, soloOnly } from "./soloWords";
 import { dictionary, whyNot } from "./versus/dictionary";
@@ -73,9 +73,13 @@ describe("the word list", () => {
     expect(isRareFind("ass")).toBe(false);
   });
 
-  it("still gives letters sensible values", () => {
-    const values = computeLetterValues(rawWords);
-    expect(values.e).toBe(1);
-    expect(values.q).toBe(9);
+  it("gives every letter a sensible value", () => {
+    expect(Object.keys(letterValues).join("")).toBe("abcdefghijklmnopqrstuvwxyz");
+    for (const points of Object.values(letterValues)) {
+      expect(points).toBeGreaterThanOrEqual(1);
+      expect(points).toBeLessThanOrEqual(10);
+    }
+    expect(letterValues.e).toBe(1);
+    expect(letterValues.q).toBe(10);
   });
 });
