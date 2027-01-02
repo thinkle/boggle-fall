@@ -12,7 +12,6 @@
     mode,
     letters,
     newGame,
-    prng,
     steps,
   } from "./stores";
   import Review from "./Review.svelte";
@@ -53,7 +52,7 @@
     </p>
   {/if}
   {#if $bestGame}<h2>Your high score is {$bestGame.score}</h2>{/if}
-  <button on:click={() => newGame(prng.mode == "random")}>New Game</button>
+  <button on:click={newGame}>New Game</button>
   {#if $steps.length}
     <button on:click={() => (reviewing = true)}>Review my choices</button>
   {/if}

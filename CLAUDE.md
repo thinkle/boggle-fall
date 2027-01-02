@@ -31,10 +31,10 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
   stuck lowers it too, and only ends the round once there's no cut left. Your misses there stay in your own browser.
 - Solo deals today's board (the same for everyone at that size) until you've finished it, then random ones. A finished board
   can be reviewed, so it's never dealt to you again: not by New Game, changing mode or reloading (`newGame` in `stores.ts`).
-- Solo opens on a front page (`Home.svelte`) with every choice laid out, in the same words as the title bar's menus, then
-  Daily Game, Random Board and Head to Head. Keep it to labels: no taglines or explanations. Its choices take effect only when a game
-  starts, since there may be one to go back to. A link to a particular board (`#r…`, `#d…`) skips it, and the label above the board goes back to it.
-  New Game and changing size stay with random boards once you're on one.
+- The site opens on `Home.svelte`: Solo or Head to Head. Solo goes straight to the daily game, with the board sizes under the
+  grid until you've taken a word; once a size's daily is finished, that size deals random boards. Head to Head offers Public or
+  Private. Keep all of these to labels: no taglines, tips or explanations. A link to a particular board (`#r…`, `#d…`) skips the
+  front page, and the label above the board (Daily Game or Random Board) goes back to it without losing your game.
 - Changing any menu in the title bar ends the game, so it asks first once you have a word (`pick` in `TitleBar.svelte`).
 - Both modes share their endgame, `src/endgame.ts`: once the letters run out, islands slide together, and
   a board with no familiar words (so no flowers) shuffles itself if that can offer at least two. Otherwise the game is over.
@@ -63,7 +63,7 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
 - People can join mid-round and play at once. If everyone in a round has left, the rest see a lobby.
 - `rescue.js` is put into both pages: it refetches a page whose files a deploy has replaced.
 - A word is held for `CLASH_MS` before it scores, so a better one can steal its letters.
-- "Play with anyone" sends people to one of the `PUBLIC_CODES` (`codes.ts`), rooms with `open` set.
+- "Public" sends people to one of the `PUBLIC_CODES` (`codes.ts`), rooms with `open` set.
   `pickPublic` (`room.ts`) chooses which.
 - Player names go through `isRude` (`names.ts`) when joining and again when shown.
 - To try it locally without touching live games: `firebase emulators:start --only database`, then

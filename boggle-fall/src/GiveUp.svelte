@@ -34,7 +34,7 @@
       There {words.length == 1 ? "is" : "are"} still {words.length}
       {words.length == 1 ? "word" : "words"} on the board{#if long}, {long} of
         them with 6 letters or more{/if}{#if $cut?.line}, and {makers} that
-        {makers == 1 ? "makes" : "make"} the cut{/if}. You can see what you missed in the review.
+        {makers == 1 ? "makes" : "make"} the cut{/if}.
     </Ask>
   {/if}
 {/if}

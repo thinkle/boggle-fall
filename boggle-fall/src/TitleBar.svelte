@@ -122,9 +122,7 @@
     on:stay={() => (asking = null)}
     on:go={asking.go}
   >
-    {asking.leaving ? "Head to Head is a separate game." : "Changing this starts a new game."}
-    You'll lose the {$words.length == 1 ? "word" : `${$words.length} words`} and {score} points
-    you have so far.
+    You'll lose your {$words.length == 1 ? "word" : `${$words.length} words`} and {score} points.
   </Ask>
 {/if}
 {#if info}
@@ -161,14 +159,8 @@
     {#if $cutting}
       <h2>The Cut</h2>
       <p>
-        Only the best words count. Each board has a cut: what its fifteenth-best word
-        is worth, or the average if that's more. Gold flowers
-        make it, and gray ones don't. Try one that misses and its flower turns dusky pink. The
-        cut moves every time you take a word.
-      </p>
-      <p>
-        Stuck? Lower the cut to let in at least five more words, as often as you like.
-        It goes back up once you take one.
+        Only the best words on the board count: the gold flowers. The cut moves every time
+        you take one. Stuck? Lower it.
       </p>
     {/if}
     <h2>The bouquet</h2>

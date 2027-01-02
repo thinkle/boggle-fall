@@ -25,6 +25,9 @@
     gameOver,
     prng,
     round,
+    SIZES,
+    changeSize,
+    clockEnds,
   } from "./stores";
   import Home from "./Home.svelte";
   import { linked } from "./pseudorandom";
@@ -60,7 +63,7 @@
 </script>
 
 {#if home}
-<Home on:close={() => (home = false)} />
+<Home on:solo={() => (home = false)} />
 {:else}
 <div class="wrap" class:over={$gameOver}>
   <TitleBar score={$score} />
@@ -68,6 +71,13 @@
     <button class="home" aria-label="{kind}. Back to all games" on:click={() => (home = true)}>‹ {kind}</button>
     {#if !$gameOver}
       {#key $round}<GameGrid />{/key}
+      {#if !$words.length && !$clockEnds}
+        <div class="sizes" role="group" aria-label="Board size">
+          {#each SIZES as n}
+            <button aria-pressed={$size == n} on:click={() => changeSize(n)}>{n}×{n}</button>
+          {/each}
+        </div>
+      {/if}
       <LiveBouquet
         board={boardText($letters)}
         grow={$growBouquet}
@@ -107,6 +117,22 @@
     box-shadow: none;
     color: #666;
     font-size: 1rem;
+  }
+  .sizes {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin: 4px 0;
+  }
+  .sizes button {
+    min-height: 40px;
+    padding: 0 8px;
+    border: 1px solid;
+    font-size: 1rem;
+  }
+  .sizes button[aria-pressed="true"] {
+    background: var(--off-black);
+    color: white;
   }
   .center {
     -webkit-tap-highlight-color: transparent;

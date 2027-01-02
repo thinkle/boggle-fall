@@ -29,7 +29,6 @@
   import {
     BOARD_SIZES,
     CUT,
-    MAX_PLAYERS,
     WORD_LENGTHS,
     votesNeeded,
     type GameState,
@@ -45,6 +44,7 @@
 
   let typedCode = "";
   let badCode = false;
+  let choosingPrivate = false;
   let starting = false;
   function submitCode() {
     let wanted = parseCode(typedCode);
@@ -213,48 +213,47 @@
   {/if}
 
   {#if !$code}
-    <h1>Letterdrop</h1>
-    <button disabled={!$online || starting} on:click={submitNew}>Start a new game</button>
-    <div class="anyone">
-      <button disabled={!$online || starting} on:click={submitAnyone}>Play with anyone</button>
-      {#if $publicCount}
-        <p>{$publicCount} {$publicCount == 1 ? "person" : "people"} there now</p>
+    <h1>Head to Head</h1>
+    {#if !choosingPrivate}
+      <button class="big public" disabled={!$online || starting} on:click={submitAnyone}>
+        Public{#if $publicCount}<small>{$publicCount} there now</small>{/if}
+      </button>
+      <button class="big private" on:click={() => (choosingPrivate = true)}>Private</button>
+      {#if $rejection}<p role="alert">{$rejection.reason}</p>{/if}
+      <a href="/">Back</a>
+    {:else}
+      <button class="big private" disabled={!$online || starting} on:click={submitNew}>New game</button>
+      <form class="code" on:submit|preventDefault={submitCode}>
+        <label for="code">Join with a code</label>
+        <div>
+          <input
+            id="code"
+            bind:value={typedCode}
+            placeholder="7B"
+            maxlength="4"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            required
+          />
+          <button disabled={!$online}>Go</button>
+        </div>
+      </form>
+      {#if badCode}
+        <p role="alert">Codes look like 7B</p>
+      {:else if $rejection}
+        <p role="alert">{$rejection.reason}</p>
       {/if}
-    </div>
-    <form class="code" on:submit|preventDefault={submitCode}>
-      <label for="code">Or join one with its code</label>
-      <div>
-        <input
-          id="code"
-          bind:value={typedCode}
-          placeholder="7B"
-          maxlength="4"
-          autocomplete="off"
-          autocapitalize="characters"
-          spellcheck="false"
-          required
-        />
-        <button disabled={!$online}>Go</button>
-      </div>
-    </form>
-    {#if badCode}
-      <p role="alert">Codes are a number then a letter, like 7B</p>
-    {:else if $rejection}
-      <p role="alert">{$rejection.reason}</p>
+      <button class="link" on:click={() => (choosingPrivate = false)}>Back</button>
     {/if}
-    <a href="/">Play solo instead</a>
   {:else if !$game}
     <h1>Letterdrop</h1>
     <p>Looking for game {$code}…</p>
   {:else if !me}
-    <h1>{$game.open ? "Play with anyone" : `Join game ${$code}`}</h1>
-    {#if inPlay}<p>They've started, but you can jump right in.</p>{/if}
+    <h1>{$game.open ? "Public game" : `Join game ${$code}`}</h1>
     <form on:submit|preventDefault={submitJoin}>
       <label for="name">Your name</label>
       <input id="name" bind:value={name} maxlength="14" autocomplete="off" required />
-      {#if $game.open}
-        <p class="hint">Strangers will see this, so don't use your full name.</p>
-      {/if}
       <button disabled={!$online}>Join</button>
       {#if $rejection}<p role="alert">{$rejection.reason}</p>{/if}
     </form>
@@ -394,7 +393,7 @@
         {/each}
       </div>
       <p>
-        Everyone shares one board. Finish a word to claim its letters. For a moment, a higher-scoring word can still steal them.
+        A better word can steal your letters.
       </p>
     {/if}
     <fieldset>
@@ -423,7 +422,7 @@
       </label>
     </fieldset>
     {#if $game.minLength == CUT}
-      <p>Only the best 15 or so words on the board count: the gold flowers. Stuck? Agree to lower the cut.</p>
+      <p>Only the best words count.</p>
     {/if}
     <fieldset>
       <legend>Board size</legend>
@@ -440,18 +439,11 @@
         </label>
       {/each}
     </fieldset>
-    {#if $game.size > 7}<p>Letters will be small on phones.</p>{/if}
     <button disabled={!enough} on:click={() => start()}>
       {$game.phase == "over" ? "Play again" : "Start"}
     </button>
     {#if !enough}
-      <p>
-        {$game.open
-          ? "Waiting for someone to turn up. Keep this page open."
-          : `Waiting for someone else to join. Up to ${MAX_PLAYERS} can play.`}
-      </p>
-    {:else if $game.open}
-      <p>Anyone can press start.</p>
+      <p>Waiting for someone to join…</p>
     {/if}
     <button class="link" on:click={closeGame}>{$game.open ? "Leave game" : `Leave game ${$code}`}</button>
   {/if}
@@ -481,8 +473,10 @@
   p { margin: 0; text-align: center; max-width: 32ch; }
   .banner { font-weight: bold; }
   form { display: grid; gap: 12px; width: min(100%, 340px); }
-  .anyone { display: grid; gap: 6px; }
-  .hint { justify-self: center; }
+  .big { width: min(100%, 320px); padding: 24px; border: 1px solid; font-size: 1.75rem; font-weight: bold; }
+  .big small { display: block; font-size: 1rem; font-weight: normal; }
+  .public { background: var(--v4-bg); }
+  .private { background: var(--v3-bg); }
   .code { justify-items: center; margin: 16px 0; }
   .code div { display: flex; gap: 8px; }
   #code { font: inherit; font-size: 1.75rem; width: 3.5em; text-align: center; text-transform: uppercase; padding: 8px; border: 1px solid; border-radius: 8px; }
