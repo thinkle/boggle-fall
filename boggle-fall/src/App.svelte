@@ -26,6 +26,8 @@
     prng,
     round,
   } from "./stores";
+  import Home from "./Home.svelte";
+  import { linked } from "./pseudorandom";
   import CutLine from "./CutLine.svelte";
   import LiveBouquet from "./LiveBouquet.svelte";
   import { boardText } from "./bouquet";
@@ -50,11 +52,20 @@
   }
 
   $: if ($gameOver) saveGame();
+
+  // A link to a particular board goes straight to it
+  let home = !linked;
+  const kindOfBoard = (_round: number) => (prng.mode == "daily" ? "Daily Game" : "Random Board");
+  $: kind = kindOfBoard($round);
 </script>
 
+{#if home}
+<Home on:close={() => (home = false)} />
+{:else}
 <div class="wrap" class:over={$gameOver}>
   <TitleBar score={$score} />
   <div class="center" on:click|stopPropagation>
+    <button class="home" aria-label="{kind}. Back to all games" on:click={() => (home = true)}>‹ {kind}</button>
     {#if !$gameOver}
       {#key $round}<GameGrid />{/key}
       <LiveBouquet
@@ -76,6 +87,7 @@
   </div>
   <WordList></WordList>
 </div>
+{/if}
 
 <style>
   :root {
@@ -87,8 +99,16 @@
     display: flex;
     justify-content: start;
   }
+  .home {
+    display: block;
+    padding: 10px 12px;
+    border: none;
+    background: none;
+    box-shadow: none;
+    color: #666;
+    font-size: 1rem;
+  }
   .center {
-    margin-top: 36px;
     -webkit-tap-highlight-color: transparent;
   }
 

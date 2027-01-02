@@ -14,6 +14,10 @@ export function generateDailySeed() {
   return generateSeedFromDate(today);
 }
 
+/* Whether the page was opened on a particular board, not just today's. Read before the
+   address is rewritten below. */
+export const linked = /^#[rd]/.test(window.location.hash);
+
 function getSeedFromURL(): { seed: number; mode: "daily" | "random" } {
   const hash = window.location.hash.substring(1); // Remove the '#' symbol
   if (hash) {

@@ -135,6 +135,22 @@ test("today's board comes first, then random ones, and no finished board comes b
   }
 });
 
+test("the front page starts the daily game or a random board, as picked", () => {
+  let pick = { size: 4, minLength: 4, cut: false, mode: "32 Letters" };
+  game.play({ ...pick, daily: false });
+  expect(game.prng.mode).toBe("random");
+  expect([board().length, get(game.minLength), get(game.mode)]).toEqual([16, 4, "32 Letters"]);
+  game.changeSize(5); // still random
+  expect(game.prng.mode).toBe("random");
+
+  game.play({ ...pick, daily: true });
+  expect(game.prng.mode).toBe("daily");
+  expect(game.finishedDaily(get(game.gameHistory), 4)).toBeUndefined();
+  finish();
+  expect(game.finishedDaily(get(game.gameHistory), 4)?.score).toBe(9);
+  expect(game.finishedDaily(get(game.gameHistory), 5)).toBeUndefined();
+});
+
 test("neither changing mode nor reloading brings back a finished board", async () => {
   let first = game.prng.getSeed();
   finish();

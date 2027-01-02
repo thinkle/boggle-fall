@@ -251,14 +251,34 @@ function isFinished(seed: number) {
   return get(gameHistory).some((g) => g.seed === seed && sizeOfGame(g) == get(size));
 }
 
-/* Today's board at this size if you haven't finished it, then random ones for as long as you like */
-export function newGame() {
+/* Your game on today's board at a size, whatever the mode was */
+export const finishedDaily = (history: GameHistory[], size: number) =>
+  history.find((g) => g.seed === generateDailySeed() && sizeOfGame(g) == size);
+
+/* Today's board at this size if you haven't finished it, then random ones for as long
+   as you like. Or go straight to a random one. */
+export function newGame(random = false) {
   let today = generateDailySeed();
-  if (!isFinished(today)) return startGame(today, "daily");
+  if (!random && !isFinished(today)) return startGame(today, "daily");
   let seed: number;
   do seed = Math.floor(Math.random() * 100000000);
   while (isFinished(seed));
   startGame(seed, "random");
+}
+
+/* Start what was picked on the front page */
+export function play(game: {
+  size: number;
+  minLength: number;
+  cut: boolean;
+  mode: Mode;
+  daily: boolean;
+}) {
+  size.set(game.size);
+  minLength.set(game.minLength);
+  cutting.set(game.cut);
+  mode.set(game.mode);
+  newGame(!game.daily);
 }
 
 /* Changing how many letters there are only makes sense from the start, so
@@ -286,7 +306,7 @@ export function changeSize(newSize: number) {
   let kind = modesFor(get(size)).indexOf(get(mode));
   size.set(newSize);
   mode.set(modesFor(newSize)[kind]);
-  newGame();
+  newGame(prng.mode == "random");
 }
 
 function generateInitialLetters() {
