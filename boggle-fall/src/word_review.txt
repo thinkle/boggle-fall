@@ -1850,3 +1850,11 @@ ova	familiar
 mar	familiar
 punster	familiar
 muskox	familiar
+zag	added
+zags	added
+zagged	added
+zagging	added
+zigged	added
+zigging	added
+zig	familiar
+zigs	familiar
