@@ -6,7 +6,8 @@ import type { Bouquet } from "./bouquet";
    make sure every letter has a word that counts: late in the game, a corner with no
    vowels would let in any scrap. */
 export const TOP_WORDS = 25;
-/* Lowering the cut lets in at least this many more. Ties often make it a lot more */
+/* At least this many make it, so with no more than this left there's no cut. Lowering it
+   lets in at least this many more. Ties often make it a lot more. */
 export const MORE_WORDS = 5;
 
 export type Cut = {
@@ -16,14 +17,14 @@ export type Cut = {
 
 const pointsByWord = ({ flowers }: Bouquet) => new Map(flowers.map((f) => [f.word, f.points]));
 
-/* Never more than the top half, or a board with only a few words left would let them all
-   in. Not the average, which a few big words pull up too high. Something always makes it.
+/* On a small board it's the top half. Not the average, which a few big words pull up too high.
    `lowered` is how many times it's been lowered: once that reaches the whole list, any
    word counts, even one without a flower. */
 export function cutFor(bouquet: Bouquet, lowered = 0): Cut {
   let words = [...pointsByWord(bouquet)].sort(([, a], [, b]) => b - a);
-  if (!words.length) return { line: 0, words: new Set() };
-  let line = words[Math.min(TOP_WORDS, Math.ceil(words.length / 2)) - 1][1];
+  if (words.length <= MORE_WORDS) return { line: 0, words: new Set(words.map(([w]) => w)) };
+  let half = Math.ceil(words.length / 2);
+  let line = words[Math.max(MORE_WORDS, Math.min(TOP_WORDS, half)) - 1][1];
   for (let i = 0; i < lowered && line; i++) {
     let made = words.filter(([, points]) => points >= line).length;
     line = words[made + MORE_WORDS - 1]?.[1] ?? 0;

@@ -22,9 +22,17 @@ test("the line is the score of the last of the top words, and ties with it make 
   expect(cut.words.size).toBe(TOP_WORDS + 1);
 });
 
-test("with few words left, the top half make it, however big the best one is", () => {
-  expect(cutFor(bouquetOf({ ab: 20, bc: 6, cd: 5 })).line).toBe(6);
-  expect(makers({ ab: 20, bc: 6, cd: 5, de: 4 })).toEqual(["ab", "bc"]);
+// 30 words, so the top half are in
+test("with fewer words, the top half make it, however big the best one is", () => {
+  let points = Object.fromEntries(PAIRS.slice(0, 30).map((w, i) => [w, i ? 50 - i : 1000]));
+  expect(cutFor(bouquetOf(points)).words.size).toBe(15);
+});
+
+test("at least five words make it, and with no more than that left there's no cut", () => {
+  let points = (n: number) => Object.fromEntries(PAIRS.slice(0, n).map((w, i) => [w, 50 - i]));
+  expect(cutFor(bouquetOf(points(6))).line).toBe(46);
+  expect(cutFor(bouquetOf(points(5))).line).toBe(0);
+  expect(makers({ ab: 8, bc: 7 })).toEqual(["ab", "bc"]);
 });
 
 test("lowering it lets in more each time, until anything counts", () => {
@@ -35,15 +43,16 @@ test("lowering it lets in more each time, until anything counts", () => {
 });
 
 test("lowering it does something with only a few words left", () => {
-  let bouquet = bouquetOf({ ab: 20, bc: 6, cd: 5 });
-  expect(cutFor(bouquet, 1)).toEqual({ line: 0, words: new Set(["ab", "bc", "cd"]) });
+  let bouquet = bouquetOf({ ab: 20, bc: 6, cd: 5, ef: 4, gh: 3, ij: 2 });
+  expect(cutFor(bouquet).line).toBe(3);
+  expect(cutFor(bouquet, 1).line).toBe(0);
 });
 
 test("a scrap doesn't count just because there's nothing better in its corner", () => {
-  expect(makers({ ab: 20, abc: 19, op: 3 })).toEqual(["ab", "abc"]);
+  expect(makers({ ab: 20, abc: 19, ef: 18, fg: 17, gh: 16, op: 3 })).not.toContain("op");
 });
 
-test("the only word left makes the cut, and an empty board has none", () => {
+test("the only word left counts, and an empty board has none", () => {
   expect(makers({ ab: 5 })).toEqual(["ab"]);
   expect(cutFor(bouquetOf({ zz: 5 }))).toEqual({ line: 0, words: new Set() });
 });
@@ -51,6 +60,7 @@ test("the only word left makes the cut, and an empty board has none", () => {
 test("a word made two ways takes up one place", () => {
   let bouquet = bouquetOf({ ab: 9, cd: 4 }, "abab" + "....".repeat(2) + "..cd");
   expect(bouquet.flowers.length).toBeGreaterThan(2);
-  expect(cutFor(bouquet).line).toBe(9); // one of the two words, not of all the flowers
   expect([rankOf(bouquet, 9), rankOf(bouquet, 4)]).toEqual([1, 2]);
+  // Six ways to make ab, but still only two words, so no cut
+  expect(cutFor(bouquetOf({ ab: 9, cd: 4 }, "abababab......cd")).line).toBe(0);
 });

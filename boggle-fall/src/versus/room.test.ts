@@ -462,8 +462,8 @@ describe("rare words", () => {
 });
 
 describe("The Cut", () => {
-  /* On this board: dogs 10, cats 9, cast 9, dog 6, cat 5, sat 4. Only the top half
-     make it, so dog and below miss. */
+  /* On this board: dogs 10, cats 9, cast 9, dog 6, cat 5, sat 4. The top five
+     make it, so sat misses. */
   const cutting = (bag?: string): Room => ({ ...playing(bag), cutting: true });
   const all = (room: Room, ballot: object, who = [...everyone]) => {
     for (let t of who) referee.vote(room, at(t, 0), ballot);
@@ -471,7 +471,7 @@ describe("The Cut", () => {
 
   test("words below it are refused, and don't clash", () => {
     let room = cutting();
-    expect(referee.claim(room, at("a", 0), DOG)).toBe("DOG is 6. The cut is 9");
+    expect(referee.claim(room, at("a", 0), SAT)).toBe("SAT is 4. The cut is 5");
     expect(room.claims).toEqual([]);
     expect(referee.claim(room, at("a", 0), CATS)).toBeNull();
   });
@@ -483,7 +483,7 @@ describe("The Cut", () => {
     referee.vote(room, at("c", 0), { stuck: true });
     expect([room.lowered, room.phase]).toEqual([1, "playing"]);
     expect(room.seats.some((s) => s.lower || s.stuck)).toBe(false);
-    expect(referee.claim(room, at("a", 0), DOG)).toBeNull();
+    expect(referee.claim(room, at("a", 0), SAT)).toBeNull();
   });
 
   test("being stuck alone doesn't lower it until someone asks", () => {
@@ -526,7 +526,7 @@ describe("The Cut", () => {
   test("it goes back up with the next word or shuffle, and the review knows how low it was", () => {
     let room = cutting();
     all(room, { lower: true });
-    referee.claim(room, at("a", 0), DOG);
+    referee.claim(room, at("a", 0), SAT);
     referee.tick(room, at("a", CLASH_MS));
     expect([room.moves[0].lowered, room.lowered]).toEqual([1, 0]);
 
