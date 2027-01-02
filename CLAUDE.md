@@ -56,7 +56,7 @@ Falling-letter word game, live at https://letter-drop.web.app. The app is in `bo
 - Nothing in head-to-head may load `src/stores.ts`, even through another file: it writes solo's board in the address, over the
   game code (`imports.test.ts`). Letter values are in `src/letterValues.ts` for this reason.
 - What each letter is worth is in `src/letterScores.json`. Don't edit it by hand: `npm run score-letters` (`src/scoreLetters.ts`)
-  deals 3,000 boards and prices each letter by how many familiar words run through it. It takes about half a minute and always gives the
+  deals 3,000 boards and prices each letter by how many familiar words run through it and how common it is in them (`COMMONNESS`). It takes about half a minute and always gives the
   same answer. Run it after changing the familiar words, `letterbank.ts` or the formula.
 - There's no game server. Each browser runs `room.ts` inside a Realtime Database transaction, and a
   game is one JSON string at `rooms/<code>/game`. New fields need a default in `readRoom`
